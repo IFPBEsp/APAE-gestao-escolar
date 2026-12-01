@@ -2,6 +2,9 @@ package com.apae.gestao.security.integration;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.http.MediaType;
 
 import java.util.UUID;
 
@@ -135,5 +138,72 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
 
         mockMvc.perform(get(aluno(ALUNO_A2_ID)).header(AUTHORIZATION, bearer(tokenProfessorB())))
                 .andExpect(status().isForbidden());
+    }
+
+    // ---- Atualização da turma do aluno ----
+
+    private static String corpoTurma(UUID turmaId) {
+        return "{\"novaTurmaId\": \"%s\"}".formatted(turmaId);
+    }
+
+    private int vinculos(UUID turmaId, UUID alunoId, boolean ativo) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM gestao_escolar.turma_aluno "
+                        + "WHERE turma_id = ? AND paciente_id = ? AND ativo = ?",
+                Integer.class, turmaId, alunoId, ativo);
+    }
+
+    private int totalVinculos() {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM gestao_escolar.turma_aluno", Integer.class);
+    }
+
+    private int totalVinculosAtivos() {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM gestao_escolar.turma_aluno WHERE ativo = TRUE", Integer.class);
+    }
+
+    private void verificarVinculosIntactos() {
+        assertThat(totalVinculos()).isEqualTo(4);
+        assertThat(totalVinculosAtivos()).isEqualTo(4);
+        assertThat(vinculos(TURMA_A_ID, ALUNO_A1_ID, true)).isEqualTo(1);
+        assertThat(vinculos(TURMA_B_ID, ALUNO_A1_ID, true)).isZero();
+        assertThat(vinculos(TURMA_B_ID, ALUNO_A1_ID, false)).isZero();
+    }
+
+    private void verificarTransferenciaNegada(String token, UUID alunoId, UUID novaTurmaId) throws Exception {
+        mockMvc.perform(patch(aluno(alunoId) + "/turma")
+                        .header(AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoTurma(novaTurmaId)))
+                .andExpect(status().isForbidden());
+        verificarVinculosIntactos();
+    }
+
+    @Test
+    @DisplayName("Administrador atualiza a turma do aluno: vínculo anterior é desativado e o novo é ativado")
+    void administradorAtualizaATurmaDoAluno() throws Exception {
+        mockMvc.perform(patch(aluno(ALUNO_A1_ID) + "/turma")
+                        .header(AUTHORIZATION, bearer(tokenAdmin()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoTurma(TURMA_B_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ALUNO_A1_ID.toString()))
+                .andExpect(jsonPath("$.nomeTurmaAtual").value("Turma B"));
+
+        assertThat(vinculos(TURMA_A_ID, ALUNO_A1_ID, true)).isZero();
+        assertThat(vinculos(TURMA_A_ID, ALUNO_A1_ID, false)).isEqualTo(1);
+        assertThat(vinculos(TURMA_B_ID, ALUNO_A1_ID, true)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Professor não atualiza a turma do aluno e os vínculos permanecem intactos")
+    void professorNaoAtualizaATurmaDoAluno() throws Exception {
+        // professor com vínculo tentando transferir o próprio aluno
+        verificarTransferenciaNegada(tokenProfessorA(), ALUNO_A1_ID, TURMA_B_ID);
+        // professor tentando trazer para a sua turma um aluno de outra turma
+        verificarTransferenciaNegada(tokenProfessorB(), ALUNO_A1_ID, TURMA_B_ID);
+        // professor tentando levar para a sua turma um aluno que não é dele
+        verificarTransferenciaNegada(tokenProfessorA(), ALUNO_B1_ID, TURMA_A_ID);
     }
 }
