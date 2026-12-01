@@ -294,4 +294,36 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(jsonPath("$.turmaId").value(TURMA_B_ID.toString()))
                 .andExpect(jsonPath("$.descricao").value(DESCRICAO_AULA_B));
     }
+
+    @Test
+    @DisplayName("Administrador não registra chamada, conforme a matriz de permissões, e nada é alterado")
+    void administradorNaoRegistraChamada() throws Exception {
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_NOVA))
+                        .header(AUTHORIZATION, bearer(tokenAdmin()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Tentativa do administrador", ALUNO_A1_ID, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_AULA_A))
+                        .header(AUTHORIZATION, bearer(tokenAdmin()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Tentativa do administrador", ALUNO_A1_ID, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+        assertThat(descricaoDaAula(AULA_A_ID)).isEqualTo(DESCRICAO_AULA_A);
+        assertThat(faltou(PRESENCA_A1_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Administrador não exclui presença, conforme a matriz de permissões")
+    void administradorNaoExcluiPresenca() throws Exception {
+        mockMvc.perform(delete("/api/presencas/" + PRESENCA_A1_ID)
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isForbidden());
+
+        assertThat(existePresenca(PRESENCA_A1_ID)).isTrue();
+        assertThat(totalPresencas()).isEqualTo(4);
+    }
 }
