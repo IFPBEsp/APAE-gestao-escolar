@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.UUID;
@@ -92,17 +93,26 @@ class TurmaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
 
     static Stream<Arguments> operacoesAdministrativas() {
         return Stream.of(
-                arguments("POST", "/api/turmas", CORPO_TURMA),
-                arguments("PUT", "/api/turmas/" + TURMA_A_ID, CORPO_TURMA),
-                arguments("DELETE", "/api/turmas/" + TURMA_A_ID, null),
-                arguments("PATCH", "/api/turmas/" + TURMA_A_ID + "/ativar", null),
-                arguments("PATCH", "/api/turmas/" + TURMA_A_ID + "/desativar", null),
-                arguments("PUT", "/api/turmas/" + TURMA_A_ID + "/professor/" + PROFESSOR_B_ID, null),
-                arguments("DELETE", "/api/turmas/" + TURMA_A_ID + "/professor", null),
-                arguments("POST", alunos(TURMA_A_ID, ""), "[\"" + ALUNO_LIVRE_ID + "\"]"),
-                arguments("PATCH", alunos(TURMA_A_ID, "/" + ALUNO_A1_ID + "/ativar"), null),
-                arguments("PATCH", alunos(TURMA_A_ID, "/" + ALUNO_A1_ID + "/inativar"), null));
+                Stream.of(arguments("POST", "/api/turmas", CORPO_TURMA)),
+                operacoesAdministrativasDaTurma(TURMA_A_ID),
+                operacoesAdministrativasDaTurma(TURMA_B_ID),
+                operacoesAdministrativasDaTurma(TURMA_C_ID))
+                .flatMap(operacoes -> operacoes);
     }
+
+    private static Stream<Arguments> operacoesAdministrativasDaTurma(UUID turmaId) {
+        return Stream.of(
+                arguments("PUT", "/api/turmas/" + turmaId, CORPO_TURMA),
+                arguments("DELETE", "/api/turmas/" + turmaId, null),
+                arguments("PATCH", "/api/turmas/" + turmaId + "/ativar", null),
+                arguments("PATCH", "/api/turmas/" + turmaId + "/desativar", null),
+                arguments("PUT", "/api/turmas/" + turmaId + "/professor/" + PROFESSOR_B_ID, null),
+                arguments("DELETE", "/api/turmas/" + turmaId + "/professor", null),
+                arguments("POST", alunos(turmaId, ""), "[\"" + ALUNO_LIVRE_ID + "\"]"),
+                arguments("PATCH", alunos(turmaId, "/" + ALUNO_A1_ID + "/ativar"), null),
+                arguments("PATCH", alunos(turmaId, "/" + ALUNO_A1_ID + "/inativar"), null));
+    }
+
 
     static Stream<Arguments> consultas() {
         return Stream.of(
@@ -135,11 +145,11 @@ class TurmaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     @Test
     @DisplayName("Administrador cria turma")
     void administradorCriaTurma() throws Exception {
+        int antes = contar("SELECT count(*) FROM gestao_escolar.turmas");
         mockMvc.perform(requisicao("POST", "/api/turmas", CORPO_TURMA)
                         .header(AUTHORIZATION, bearer(tokenAdmin())))
                 .andExpect(status().isCreated());
-
-        assertThat(contar("SELECT count(*) FROM gestao_escolar.turmas")).isEqualTo(4);
+        assertThat(contar("SELECT count(*) FROM gestao_escolar.turmas")).isEqualTo(antes + 1);
     }
 
     @Test
@@ -312,35 +322,33 @@ class TurmaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
-    @Test
-    @DisplayName("Professor A recebe acesso negado ao consultar a turma B")
-    void professorANaoConsultaTurmaB() throws Exception {
-        mockMvc.perform(get("/api/turmas/" + TURMA_B_ID).header(AUTHORIZATION, bearer(tokenProfessorA())))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(get(alunos(TURMA_B_ID, "")).header(AUTHORIZATION, bearer(tokenProfessorA())))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(get(alunos(TURMA_B_ID, "/ativos")).header(AUTHORIZATION, bearer(tokenProfessorA())))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(get(alunos(TURMA_B_ID, "/inativos")).header(AUTHORIZATION, bearer(tokenProfessorA())))
-                .andExpect(status().isForbidden());
+    static Stream<Arguments> consultasNegadasAoProfessor() {
+        return Stream.of(
+                arguments("A", "B", TURMA_B_ID),
+                arguments("B", "A", TURMA_A_ID),
+                arguments("A", "C", TURMA_C_ID),
+                arguments("B", "C", TURMA_C_ID));
     }
 
-    @Test
-    @DisplayName("Professor B recebe acesso negado ao consultar a turma A (cenário inverso)")
-    void professorBNaoConsultaTurmaA() throws Exception {
-        mockMvc.perform(get("/api/turmas/" + TURMA_A_ID).header(AUTHORIZATION, bearer(tokenProfessorB())))
+    private String tokenDoProfessor(String professor) {
+        return "A".equals(professor) ? tokenProfessorA() : tokenProfessorB();
+    }
+
+    @ParameterizedTest(name = "Professor {0} recebe 403 ao consultar a turma {1}")
+    @MethodSource("consultasNegadasAoProfessor")
+    void professorNaoConsultaTurmaNaoAutorizada(String professor, String turma, UUID turmaId) throws Exception {
+        String token = bearer(tokenDoProfessor(professor));
+
+        mockMvc.perform(get("/api/turmas/" + turmaId).header(AUTHORIZATION, token))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get(alunos(TURMA_A_ID, "")).header(AUTHORIZATION, bearer(tokenProfessorB())))
+        mockMvc.perform(get(alunos(turmaId, "")).header(AUTHORIZATION, token))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get(alunos(TURMA_A_ID, "/ativos")).header(AUTHORIZATION, bearer(tokenProfessorB())))
+        mockMvc.perform(get(alunos(turmaId, "/ativos")).header(AUTHORIZATION, token))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get(alunos(TURMA_A_ID, "/inativos")).header(AUTHORIZATION, bearer(tokenProfessorB())))
+        mockMvc.perform(get(alunos(turmaId, "/inativos")).header(AUTHORIZATION, token))
                 .andExpect(status().isForbidden());
     }
 
@@ -361,9 +369,13 @@ class TurmaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     @ParameterizedTest(name = "Listagem do professor A com filtro [{0}] retorna {1} turma(s)")
     @MethodSource("filtrosDaListagem")
     void listagemComFiltrosNaoExpoeTurmasNaoAutorizadas(String filtro, int esperado) throws Exception {
-        mockMvc.perform(get("/api/turmas?" + filtro).header(AUTHORIZATION, bearer(tokenProfessorA())))
+        ResultActions resultado = mockMvc.perform(get("/api/turmas?" + filtro)
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(esperado));
+        if (esperado == 1) {
+            resultado.andExpect(jsonPath("$[0].id").value(TURMA_A_ID.toString()));
+        }
     }
 
     // ---- Autenticação ausente, inválida ou expirada ----
