@@ -379,4 +379,41 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         assertThat(existePresenca(presencaAlheiaId)).isTrue();
         assertThat(faltou(presencaAlheiaId)).isFalse();
     }
+
+    // ---- Lote misto e rollback transacional ----
+
+    private static String corpoLoteMisto(String descricao) {
+        return """
+                {"descricao": "%s", "presencas": [
+                    {"alunoId": "%s", "status": "FALTA"},
+                    {"alunoId": "%s", "status": "FALTA"}]}
+                """.formatted(descricao, ALUNO_A1_ID, ALUNO_B1_ID);
+    }
+
+    @Test
+    @DisplayName("Lote com aluno válido seguido de aluno de outra turma retorna 403 e desfaz aula e presenças")
+    void loteMistoDesfazAulaEPresencasQuandoHaAlunoDeOutraTurma() throws Exception {
+        // data nova: a aula criada durante o processamento não pode permanecer
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_NOVA_2))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoLoteMisto("Lote misto em data nova")))
+                .andExpect(status().isForbidden());
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+
+        // aula existente: nem a presença do aluno válido nem a descrição podem ser alteradas
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_AULA_A))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoLoteMisto("Lote misto em aula existente")))
+                .andExpect(status().isForbidden());
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+        assertThat(descricaoDaAula(AULA_A_ID)).isEqualTo(DESCRICAO_AULA_A);
+        assertThat(faltou(PRESENCA_A1_ID)).isFalse();
+        assertThat(faltou(PRESENCA_B1_ID)).isFalse();
+    }
 }
