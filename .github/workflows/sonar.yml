@@ -1,0 +1,47 @@
+name: SonarQube / SonarCloud Analysis
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar-backend:
+    name: Backend Analysis
+    uses: IFPBEsp/APAE-INFRA/.github/workflows/reusable-sonarqube-maven.yml@dev
+    with:
+      project-key: "apae-gestao-escolar-backend"
+      organization: "ifpbesp"
+      working-directory: "api"
+      java-version: "21"
+      coverage-exclusions: "**/dto/**,**/entity/**,**/config/**,**/openapi/**,**/*Application.java"
+      coverage-report-path: "target/site/jacoco/jacoco.xml"
+      maven-args: "clean verify"
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  sonar-frontend:
+    name: Frontend Analysis
+    uses: IFPBEsp/APAE-INFRA/.github/workflows/reusable-sonarqube-node.yml@dev
+    with:
+      project-key: "apae-gestao-escolar-frontend"
+      organization: "ifpbesp"
+      working-directory: "app"
+      node-version: "22"
+      exclusions: "**/node_modules/**,**/.next/**,public/**,**/next-env.d.ts"
+      coverage-exclusions: "**/__tests__/**,**/*.test.*,**/*.spec.*,**/*.d.ts,src/components/ui/**"
+      coverage-report-path: "coverage/lcov.info"
+      run-tests: true
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
