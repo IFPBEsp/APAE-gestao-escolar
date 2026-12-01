@@ -90,4 +90,50 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("\"totalElements\":4")));
     }
+
+    // ---- Professor ----
+
+    @Test
+    @DisplayName("Professor não lista alunos, com ou sem filtro e paginação")
+    void professorNaoListaAlunos() throws Exception {
+        mockMvc.perform(get(ALUNOS).header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(ALUNOS).param("nome", "Aluno B1")
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(ALUNOS).param("apenasAtivos", "true").param("page", "0").param("size", "1")
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Professor consulta os alunos da própria turma")
+    void professorConsultaAlunosDaPropriaTurma() throws Exception {
+        mockMvc.perform(get(aluno(ALUNO_A1_ID)).header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ALUNO_A1_ID.toString()))
+                .andExpect(jsonPath("$.nomeTurmaAtual").value("Turma A"));
+
+        mockMvc.perform(get(aluno(ALUNO_A2_ID)).header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ALUNO_A2_ID.toString()));
+    }
+
+    @Test
+    @DisplayName("Professor não consulta aluno de outra turma informando o ID diretamente")
+    void professorNaoConsultaAlunoDeOutraTurma() throws Exception {
+        mockMvc.perform(get(aluno(ALUNO_B1_ID)).header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(aluno(ALUNO_B2_ID)).header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID)).header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(aluno(ALUNO_A2_ID)).header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isForbidden());
+    }
 }
