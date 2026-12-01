@@ -288,4 +288,73 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].descricao").value(AVALIACAO_ALUNO_B1));
     }
+
+    // ---- Histórico de turmas (aluno com vínculo anterior) ----
+
+    /** O Aluno A1 está na Turma A (ativo) e esteve na Turma B (vínculo anterior, inativo). */
+    private void criarVinculoAnteriorComTurmaB() {
+        jdbcTemplate.update("INSERT INTO gestao_escolar.turma_aluno (turma_id, paciente_id, ativo) "
+                + "VALUES (?, ?, FALSE)", TURMA_B_ID, ALUNO_A1_ID);
+    }
+
+    @Test
+    @DisplayName("Professor com vínculo ativo consulta o histórico completo de turmas do aluno")
+    void professorAtualConsultaHistoricoCompletoDeTurmas() throws Exception {
+        criarVinculoAnteriorComTurmaB();
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/turmas")
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].nome", containsInAnyOrder("Turma A", "Turma B")));
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/turmas/historico")
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].turmaId",
+                        containsInAnyOrder(TURMA_A_ID.toString(), TURMA_B_ID.toString())));
+    }
+
+    @Test
+    @DisplayName("Professor do vínculo anterior (inativo) não consulta o histórico de turmas do aluno")
+    void professorDoVinculoAnteriorNaoConsultaHistoricoDeTurmas() throws Exception {
+        criarVinculoAnteriorComTurmaB();
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/turmas")
+                        .header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/turmas/historico")
+                        .header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Professor sem nenhum vínculo com o aluno não consulta o histórico de turmas")
+    void professorSemVinculoNaoConsultaHistoricoDeTurmas() throws Exception {
+        mockMvc.perform(get(aluno(ALUNO_A2_ID) + "/turmas")
+                        .header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(aluno(ALUNO_A2_ID) + "/turmas/historico")
+                        .header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Administrador consulta o histórico de turmas de qualquer aluno")
+    void administradorConsultaHistoricoDeTurmas() throws Exception {
+        criarVinculoAnteriorComTurmaB();
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/turmas")
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/turmas/historico")
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
 }
