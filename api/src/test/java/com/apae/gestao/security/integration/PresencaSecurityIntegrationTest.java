@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -186,5 +187,45 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
 
         assertThat(totalAulas()).isEqualTo(2);
         assertThat(totalPresencas()).isEqualTo(4);
+    }
+
+    // ---- Exclusão de presença ----
+
+    @Test
+    @DisplayName("Professor exclui presença de aula da própria turma")
+    void professorExcluiPresencaDaPropriaTurma() throws Exception {
+        mockMvc.perform(delete("/api/presencas/" + PRESENCA_A1_ID)
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isNoContent());
+
+        assertThat(existePresenca(PRESENCA_A1_ID)).isFalse();
+        assertThat(totalPresencas()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Professor não exclui presença de aula de turma não autorizada")
+    void professorNaoExcluiPresencaDeTurmaNaoAutorizada() throws Exception {
+        mockMvc.perform(delete("/api/presencas/" + PRESENCA_B1_ID)
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+
+        assertThat(existePresenca(PRESENCA_B1_ID)).isTrue();
+        assertThat(totalPresencas()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Exclusão considera a turma da aula, mesmo que o professor tenha vínculo com o aluno")
+    void exclusaoConsideraATurmaDaAulaDaPresenca() throws Exception {
+        // Aluno A1 também frequenta a Turma B e tem presença em uma aula dela
+        UUID presencaA1NaTurmaB = UUID.fromString("a7000000-0000-4000-8000-000000000005");
+        jdbcTemplate.update("INSERT INTO gestao_escolar.turma_aluno (turma_id, paciente_id, ativo) "
+                + "VALUES (?, ?, TRUE)", TURMA_B_ID, ALUNO_A1_ID);
+        registrarPresenca(presencaA1NaTurmaB, AULA_B_ID, ALUNO_A1_ID, false);
+
+        mockMvc.perform(delete("/api/presencas/" + presencaA1NaTurmaB)
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+
+        assertThat(existePresenca(presencaA1NaTurmaB)).isTrue();
     }
 }
