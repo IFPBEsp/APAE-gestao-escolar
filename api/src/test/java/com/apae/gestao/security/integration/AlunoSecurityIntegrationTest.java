@@ -2,6 +2,8 @@ package com.apae.gestao.security.integration;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import java.util.List;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -356,5 +358,53 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                         .header(AUTHORIZATION, bearer(tokenAdmin())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    // ---- Autenticação ausente, inválida ou expirada ----
+
+    private List<MockHttpServletRequestBuilder> requisicoesProtegidas() {
+        return List.of(
+                get(ALUNOS),
+                get(aluno(ALUNO_A1_ID)),
+                get(aluno(ALUNO_A1_ID) + "/avaliacoes"),
+                get(aluno(ALUNO_A1_ID) + "/turmas"),
+                get(aluno(ALUNO_A1_ID) + "/turmas/historico"),
+                patch(aluno(ALUNO_A1_ID) + "/turma")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoTurma(TURMA_B_ID)));
+    }
+
+    private void verificarQueRetorna401ENadaMudou(String authorization) throws Exception {
+        for (MockHttpServletRequestBuilder requisicao : requisicoesProtegidas()) {
+            if (authorization != null) {
+                requisicao.header(AUTHORIZATION, authorization);
+            }
+            mockMvc.perform(requisicao).andExpect(status().isUnauthorized());
+        }
+        verificarVinculosIntactos();
+    }
+
+    @Test
+    @DisplayName("Retorna 401 sem token nas rotas de alunos e nada é alterado")
+    void retorna401SemToken() throws Exception {
+        verificarQueRetorna401ENadaMudou(null);
+    }
+
+    @Test
+    @DisplayName("Retorna 401 com token malformado nas rotas de alunos e nada é alterado")
+    void retorna401ComTokenMalformado() throws Exception {
+        verificarQueRetorna401ENadaMudou(bearer(tokenMalformado()));
+    }
+
+    @Test
+    @DisplayName("Retorna 401 com assinatura inválida nas rotas de alunos e nada é alterado")
+    void retorna401ComAssinaturaInvalida() throws Exception {
+        verificarQueRetorna401ENadaMudou(bearer(tokenAssinaturaInvalida(PROFESSOR_A_EMAIL, "TEACHER")));
+    }
+
+    @Test
+    @DisplayName("Retorna 401 com token expirado nas rotas de alunos e nada é alterado")
+    void retorna401ComTokenExpirado() throws Exception {
+        verificarQueRetorna401ENadaMudou(bearer(tokenExpirado(PROFESSOR_A_EMAIL, "TEACHER")));
     }
 }
