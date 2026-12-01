@@ -1,0 +1,125 @@
+package com.apae.gestao.security.integration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import java.sql.Date;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Testes de segurança das chamadas e presenças (/api/presencas/**).
+ * Reutiliza a infraestrutura compartilhada de AbstractSecurityIntegrationTest.
+ *
+ * Cenário adicional: a Turma A tem uma aula em 02/03/2026 e a Turma B em 03/03/2026,
+ * cada uma com presenças registradas para os seus dois alunos.
+ */
+class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
+
+    private static final UUID AULA_A_ID = UUID.fromString("a6000000-0000-4000-8000-000000000001");
+    private static final UUID AULA_B_ID = UUID.fromString("a6000000-0000-4000-8000-000000000002");
+    private static final UUID PRESENCA_A1_ID = UUID.fromString("a7000000-0000-4000-8000-000000000001");
+    private static final UUID PRESENCA_A2_ID = UUID.fromString("a7000000-0000-4000-8000-000000000002");
+    private static final UUID PRESENCA_B1_ID = UUID.fromString("a7000000-0000-4000-8000-000000000003");
+    private static final UUID PRESENCA_B2_ID = UUID.fromString("a7000000-0000-4000-8000-000000000004");
+
+    // Todas as datas são dias úteis (o sistema não aceita chamada aos fins de semana)
+    private static final String DATA_AULA_A = "2026-03-02";
+    private static final String DATA_AULA_B = "2026-03-03";
+    private static final String DATA_NOVA = "2026-03-09";
+    private static final String DATA_NOVA_2 = "2026-03-16";
+
+    private static final String DESCRICAO_AULA_A = "Aula da turma A";
+    private static final String DESCRICAO_AULA_B = "Aula da turma B";
+
+    @BeforeEach
+    void prepararPresencas() {
+        criarAula(AULA_A_ID, TURMA_A_ID, DATA_AULA_A, DESCRICAO_AULA_A);
+        criarAula(AULA_B_ID, TURMA_B_ID, DATA_AULA_B, DESCRICAO_AULA_B);
+
+        registrarPresenca(PRESENCA_A1_ID, AULA_A_ID, ALUNO_A1_ID, false);
+        registrarPresenca(PRESENCA_A2_ID, AULA_A_ID, ALUNO_A2_ID, true);
+        registrarPresenca(PRESENCA_B1_ID, AULA_B_ID, ALUNO_B1_ID, false);
+        registrarPresenca(PRESENCA_B2_ID, AULA_B_ID, ALUNO_B2_ID, true);
+    }
+
+    private void criarAula(UUID aulaId, UUID turmaId, String data, String descricao) {
+        jdbcTemplate.update("INSERT INTO gestao_escolar.aulas (id, turma_id, data, descricao) "
+                + "VALUES (?, ?, ?, ?)", aulaId, turmaId, Date.valueOf(data), descricao);
+    }
+
+    private void registrarPresenca(UUID presencaId, UUID aulaId, UUID alunoId, boolean faltou) {
+        jdbcTemplate.update("INSERT INTO gestao_escolar.presencas (id, aula_id, paciente_id, faltou) "
+                + "VALUES (?, ?, ?, ?)", presencaId, aulaId, alunoId, faltou);
+    }
+
+    private static String chamada(UUID turmaId, String data) {
+        return "/api/presencas/chamadas/turmas/" + turmaId + "?data=" + data;
+    }
+
+    private static String corpoChamada(String descricao, UUID alunoId, String status) {
+        return """
+                {"descricao": "%s", "presencas": [{"alunoId": "%s", "status": "%s"}]}
+                """.formatted(descricao, alunoId, status);
+    }
+
+    private int totalAulas() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM gestao_escolar.aulas", Integer.class);
+    }
+
+    private int totalPresencas() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM gestao_escolar.presencas", Integer.class);
+    }
+
+    private String descricaoDaAula(UUID aulaId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT descricao FROM gestao_escolar.aulas WHERE id = ?", String.class, aulaId);
+    }
+
+    private boolean faltou(UUID presencaId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT faltou FROM gestao_escolar.presencas WHERE id = ?", Boolean.class, presencaId);
+    }
+
+    private boolean existePresenca(UUID presencaId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM gestao_escolar.presencas WHERE id = ?", Integer.class, presencaId) > 0;
+    }
+
+    // ---- Professor com vínculo ----
+
+    @Test
+    @DisplayName("Professor consulta a chamada da própria turma em uma data válida")
+    void professorConsultaChamadaDaPropriaTurma() throws Exception {
+        mockMvc.perform(get(chamada(TURMA_A_ID, DATA_AULA_A))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.turmaId").value(TURMA_A_ID.toString()))
+                .andExpect(jsonPath("$.descricao").value(DESCRICAO_AULA_A))
+                .andExpect(jsonPath("$.listaPresencas.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("Professor registra a chamada da própria turma em uma data válida")
+    void professorRegistraChamadaDaPropriaTurma() throws Exception {
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_NOVA))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Nova aula A", ALUNO_A1_ID, "FALTA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.turmaId").value(TURMA_A_ID.toString()))
+                .andExpect(jsonPath("$.descricao").value("Nova aula A"))
+                .andExpect(jsonPath("$.totalPresentes").value(1));
+
+        assertThat(totalAulas()).isEqualTo(3);
+        assertThat(totalPresencas()).isEqualTo(5);
+    }
+}
