@@ -2,6 +2,7 @@ package com.apae.gestao.security.integration;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.http.MediaType;
@@ -205,5 +206,86 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         verificarTransferenciaNegada(tokenProfessorB(), ALUNO_A1_ID, TURMA_B_ID);
         // professor tentando levar para a sua turma um aluno que não é dele
         verificarTransferenciaNegada(tokenProfessorA(), ALUNO_B1_ID, TURMA_A_ID);
+    }
+
+    // ---- Histórico de avaliações ----
+
+    private static final String AVALIACAO_PROFESSOR_A = "Avaliacao do Professor A";
+    private static final String AVALIACAO_PROFESSOR_B = "Avaliacao do Professor B";
+    private static final String AVALIACAO_ALUNO_B1 = "Avaliacao do aluno B1";
+
+    private void registrarAvaliacao(String token, UUID alunoId, String descricao) throws Exception {
+        mockMvc.perform(post("/api/avaliacoes")
+                        .header(AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"alunoId\": \"%s\", \"descricao\": \"%s\"}".formatted(alunoId, descricao)))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    /**
+     * O Aluno A1 também esteve na Turma B (vínculo anterior, hoje inativo) e foi avaliado
+     * pelos dois professores. O Professor B também avaliou o Aluno B1.
+     */
+    private void prepararAvaliacoesDeAlunoComVinculoAnterior() throws Exception {
+        jdbcTemplate.update("INSERT INTO gestao_escolar.turma_aluno (turma_id, paciente_id, ativo) "
+                + "VALUES (?, ?, TRUE)", TURMA_B_ID, ALUNO_A1_ID);
+        registrarAvaliacao(tokenProfessorA(), ALUNO_A1_ID, AVALIACAO_PROFESSOR_A);
+        registrarAvaliacao(tokenProfessorB(), ALUNO_A1_ID, AVALIACAO_PROFESSOR_B);
+        jdbcTemplate.update("UPDATE gestao_escolar.turma_aluno SET ativo = FALSE "
+                + "WHERE turma_id = ? AND paciente_id = ?", TURMA_B_ID, ALUNO_A1_ID);
+        registrarAvaliacao(tokenProfessorB(), ALUNO_B1_ID, AVALIACAO_ALUNO_B1);
+    }
+
+    @Test
+    @DisplayName("Professor com vínculo ativo vê todas as avaliações do aluno")
+    void professorComVinculoAtivoVeTodasAsAvaliacoes() throws Exception {
+        prepararAvaliacoesDeAlunoComVinculoAnterior();
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/avaliacoes")
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].descricao",
+                        containsInAnyOrder(AVALIACAO_PROFESSOR_A, AVALIACAO_PROFESSOR_B)));
+    }
+
+    @Test
+    @DisplayName("Professor sem vínculo ativo vê somente as avaliações que escreveu")
+    void professorSemVinculoAtivoVeSomenteAsPropriasAvaliacoes() throws Exception {
+        prepararAvaliacoesDeAlunoComVinculoAnterior();
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/avaliacoes")
+                        .header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].descricao").value(AVALIACAO_PROFESSOR_B));
+    }
+
+    @Test
+    @DisplayName("Professor sem vínculo e sem avaliações do aluno recebe lista vazia")
+    void professorSemVinculoESemAvaliacoesRecebeListaVazia() throws Exception {
+        prepararAvaliacoesDeAlunoComVinculoAnterior();
+
+        mockMvc.perform(get(aluno(ALUNO_B1_ID) + "/avaliacoes")
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("Administrador vê todas as avaliações dos alunos")
+    void administradorVeTodasAsAvaliacoes() throws Exception {
+        prepararAvaliacoesDeAlunoComVinculoAnterior();
+
+        mockMvc.perform(get(aluno(ALUNO_A1_ID) + "/avaliacoes")
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get(aluno(ALUNO_B1_ID) + "/avaliacoes")
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].descricao").value(AVALIACAO_ALUNO_B1));
     }
 }
