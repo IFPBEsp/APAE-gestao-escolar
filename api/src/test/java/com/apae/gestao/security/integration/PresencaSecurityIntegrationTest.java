@@ -155,4 +155,36 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         assertThat(descricaoDaAula(AULA_B_ID)).isEqualTo(DESCRICAO_AULA_B);
         assertThat(faltou(PRESENCA_B1_ID)).isFalse();
     }
+
+    // ---- Alteração de chamada existente ----
+
+    @Test
+    @DisplayName("Professor altera a chamada existente da própria turma sem criar aula nem presença")
+    void professorAlteraChamadaExistenteDaPropriaTurma() throws Exception {
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_AULA_A))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Aula A revisada", ALUNO_A1_ID, "FALTA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.descricao").value("Aula A revisada"));
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+        assertThat(descricaoDaAula(AULA_A_ID)).isEqualTo("Aula A revisada");
+        assertThat(faltou(PRESENCA_A1_ID)).isTrue();
+        assertThat(descricaoDaAula(AULA_B_ID)).isEqualTo(DESCRICAO_AULA_B);
+    }
+
+    @Test
+    @DisplayName("Professor não registra presença de aluno de outra turma e a tentativa é desfeita")
+    void professorNaoRegistraPresencaDeAlunoDeOutraTurma() throws Exception {
+        mockMvc.perform(post(chamada(TURMA_A_ID, DATA_NOVA_2))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Aula com aluno de fora", ALUNO_B1_ID, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+    }
 }
