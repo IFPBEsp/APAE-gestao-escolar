@@ -3,12 +3,16 @@ package com.apae.gestao.security.integration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.sql.Date;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -325,5 +329,54 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
 
         assertThat(existePresenca(PRESENCA_A1_ID)).isTrue();
         assertThat(totalPresencas()).isEqualTo(4);
+    }
+
+    // ---- Cenário inverso e acessos cruzados ----
+
+    static Stream<Arguments> professoresEmTurmaDeOutroProfessor() {
+        return Stream.of(
+                Arguments.of("Professor A", "A", TURMA_B_ID, DATA_AULA_B, AULA_B_ID, DESCRICAO_AULA_B,
+                        PRESENCA_B1_ID, ALUNO_B1_ID),
+                Arguments.of("Professor B", "B", TURMA_A_ID, DATA_AULA_A, AULA_A_ID, DESCRICAO_AULA_A,
+                        PRESENCA_A1_ID, ALUNO_A1_ID));
+    }
+
+    @ParameterizedTest(name = "{0} não consulta, registra nem exclui em turma de outro professor")
+    @MethodSource("professoresEmTurmaDeOutroProfessor")
+    void professorNaoAcessaTurmaDeOutroProfessor(String professor, String perfil, UUID turmaAlheiaId,
+                                                 String dataAulaAlheia, UUID aulaAlheiaId,
+                                                 String descricaoAlheia, UUID presencaAlheiaId,
+                                                 UUID alunoAlheioId) throws Exception {
+        String token = "A".equals(perfil) ? tokenProfessorA() : tokenProfessorB();
+
+        // consulta da chamada
+        mockMvc.perform(get(chamada(turmaAlheiaId, dataAulaAlheia))
+                        .header(AUTHORIZATION, bearer(token)))
+                .andExpect(status().isForbidden());
+
+        // lançamento em data nova (criaria uma aula)
+        mockMvc.perform(post(chamada(turmaAlheiaId, DATA_NOVA))
+                        .header(AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Tentativa indevida", alunoAlheioId, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        // lançamento em aula existente (alteraria a chamada)
+        mockMvc.perform(post(chamada(turmaAlheiaId, dataAulaAlheia))
+                        .header(AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Tentativa indevida", alunoAlheioId, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        // exclusão pelo ID da presença
+        mockMvc.perform(delete("/api/presencas/" + presencaAlheiaId)
+                        .header(AUTHORIZATION, bearer(token)))
+                .andExpect(status().isForbidden());
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+        assertThat(descricaoDaAula(aulaAlheiaId)).isEqualTo(descricaoAlheia);
+        assertThat(existePresenca(presencaAlheiaId)).isTrue();
+        assertThat(faltou(presencaAlheiaId)).isFalse();
     }
 }
