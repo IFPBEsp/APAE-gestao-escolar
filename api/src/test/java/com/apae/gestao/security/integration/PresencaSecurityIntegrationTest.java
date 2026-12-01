@@ -122,4 +122,37 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         assertThat(totalAulas()).isEqualTo(3);
         assertThat(totalPresencas()).isEqualTo(5);
     }
+
+    // ---- Professor sem vínculo ----
+
+    @Test
+    @DisplayName("Professor não consulta a chamada de turma não autorizada")
+    void professorNaoConsultaChamadaDeTurmaNaoAutorizada() throws Exception {
+        mockMvc.perform(get(chamada(TURMA_B_ID, DATA_AULA_B))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Professor não registra chamada em turma não autorizada e nada é criado nem alterado")
+    void professorNaoRegistraChamadaEmTurmaNaoAutorizada() throws Exception {
+        // data nova (criaria uma aula)
+        mockMvc.perform(post(chamada(TURMA_B_ID, DATA_NOVA))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Tentativa indevida", ALUNO_B1_ID, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        // data de aula existente (alteraria a chamada)
+        mockMvc.perform(post(chamada(TURMA_B_ID, DATA_AULA_B))
+                        .header(AUTHORIZATION, bearer(tokenProfessorA()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Tentativa indevida", ALUNO_B1_ID, "FALTA")))
+                .andExpect(status().isForbidden());
+
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+        assertThat(descricaoDaAula(AULA_B_ID)).isEqualTo(DESCRICAO_AULA_B);
+        assertThat(faltou(PRESENCA_B1_ID)).isFalse();
+    }
 }
