@@ -4,8 +4,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.sql.Date;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -227,5 +229,51 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isForbidden());
 
         assertThat(existePresenca(presencaA1NaTurmaB)).isTrue();
+    }
+
+    // ---- Autenticação ausente, inválida ou expirada ----
+
+    private List<MockHttpServletRequestBuilder> requisicoesProtegidas() {
+        return List.of(
+                get(chamada(TURMA_A_ID, DATA_AULA_A)),
+                post(chamada(TURMA_A_ID, DATA_NOVA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoChamada("Sem autenticação", ALUNO_A1_ID, "FALTA")),
+                delete("/api/presencas/" + PRESENCA_A1_ID));
+    }
+
+    private void verificarQueRetorna401ENadaMudou(String authorization) throws Exception {
+        for (MockHttpServletRequestBuilder requisicao : requisicoesProtegidas()) {
+            if (authorization != null) {
+                requisicao.header(AUTHORIZATION, authorization);
+            }
+            mockMvc.perform(requisicao).andExpect(status().isUnauthorized());
+        }
+        assertThat(totalAulas()).isEqualTo(2);
+        assertThat(totalPresencas()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Retorna 401 sem token nas três rotas e nada é alterado")
+    void retorna401SemToken() throws Exception {
+        verificarQueRetorna401ENadaMudou(null);
+    }
+
+    @Test
+    @DisplayName("Retorna 401 com token malformado nas três rotas e nada é alterado")
+    void retorna401ComTokenMalformado() throws Exception {
+        verificarQueRetorna401ENadaMudou(bearer(tokenMalformado()));
+    }
+
+    @Test
+    @DisplayName("Retorna 401 com assinatura inválida nas três rotas e nada é alterado")
+    void retorna401ComAssinaturaInvalida() throws Exception {
+        verificarQueRetorna401ENadaMudou(bearer(tokenAssinaturaInvalida(PROFESSOR_A_EMAIL, "TEACHER")));
+    }
+
+    @Test
+    @DisplayName("Retorna 401 com token expirado nas três rotas e nada é alterado")
+    void retorna401ComTokenExpirado() throws Exception {
+        verificarQueRetorna401ENadaMudou(bearer(tokenExpirado(PROFESSOR_A_EMAIL, "TEACHER")));
     }
 }
