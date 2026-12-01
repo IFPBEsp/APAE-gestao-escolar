@@ -276,4 +276,22 @@ class PresencaSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     void retorna401ComTokenExpirado() throws Exception {
         verificarQueRetorna401ENadaMudou(bearer(tokenExpirado(PROFESSOR_A_EMAIL, "TEACHER")));
     }
+
+    // ---- Administrador ----
+
+    @Test
+    @DisplayName("Administrador consulta a chamada de qualquer turma")
+    void administradorConsultaChamadaDeQualquerTurma() throws Exception {
+        mockMvc.perform(get(chamada(TURMA_A_ID, DATA_AULA_A))
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.turmaId").value(TURMA_A_ID.toString()))
+                .andExpect(jsonPath("$.listaPresencas.length()").value(2));
+
+        mockMvc.perform(get(chamada(TURMA_B_ID, DATA_AULA_B))
+                        .header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.turmaId").value(TURMA_B_ID.toString()))
+                .andExpect(jsonPath("$.descricao").value(DESCRICAO_AULA_B));
+    }
 }
