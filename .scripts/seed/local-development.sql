@@ -32,6 +32,13 @@ VALUES
     ('b4000000-0000-4000-8000-000000000002', 'Aluno Ficticio Dois', 'Esperanca - PB', DATE '2015-09-22', '(83) 90000-1021', '000.000.121-27', TRUE, FALSE, 'b1000000-0000-4000-8000-000000000002')
 ON CONFLICT DO NOTHING;
 
+INSERT INTO apae_geral.pacientes
+    (id, nome_completo, naturalidade, data_de_nascimento, contato, cpf, is_aluno, is_apagado, endereco_id)
+VALUES
+    ('b4000000-0000-4000-8000-000000000003', 'Aluno E2E A', 'Esperanca - PB', DATE '2014-02-10', '(83) 90000-1022', '000.000.122-89', TRUE, FALSE, 'b1000000-0000-4000-8000-000000000002'),
+    ('b4000000-0000-4000-8000-000000000004', 'Aluno E2E B', 'Esperanca - PB', DATE '2016-07-05', '(83) 90000-1023', '000.000.123-60', TRUE, FALSE, 'b1000000-0000-4000-8000-000000000002')
+ON CONFLICT DO NOTHING;
+
 INSERT INTO apae_geral.responsaveis
     (id, nome, contato, parentesco, endereco_id, paciente_id)
 VALUES
