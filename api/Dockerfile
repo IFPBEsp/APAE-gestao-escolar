@@ -11,7 +11,7 @@ RUN --mount=type=cache,id=gestao-escolar-m2,target=/root/.m2 \
     mvn package -DskipTests -B -q
 
 
-FROM gcr.io/distroless/java21-debian13:nonroot@sha256:bb0b3c7edc4417acdf76ea0f52bb5fae28881fe05aae6cc55af4cc4cb0200d2d AS runtime
+FROM gcr.io/distroless/java21-debian13:nonroot@sha256:128bd878463537eef7771b50fecf68faace9089f654a2d233f1c4f344e6817d9 AS runtime
 
 ARG APP_VERSION
 ARG VCS_REF

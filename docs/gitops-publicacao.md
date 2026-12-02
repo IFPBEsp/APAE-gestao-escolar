@@ -13,7 +13,7 @@ produto. Essa referencia seleciona a automacao; o codigo publicado tambem
 precisa vir da `main` do produto.
 
 As permissoes de pacotes, OIDC e atestacoes ficam somente nos jobs de
-publicacao. A notificacao usa o environment `gitops-dispatch`, com a variavel
+publicacao. A notificacao usa o environment `apae-gitops-dispatcher`, com a variavel
 `GITOPS_DISPATCH_APP_ID` e o secret `GITOPS_DISPATCH_APP_PRIVATE_KEY` de um App
 com `contents: write` somente no APAE-INFRA. O App de abertura de PRs e sua
 chave permanecem exclusivamente na INFRA.
@@ -49,7 +49,7 @@ sem rebuild e rollback.
 
 ## Lint e contratos do frontend
 
-O frontend usa o pacote oficial `eslint-config-next` fixado em `16.1.5`,
+O frontend usa o pacote oficial `eslint-config-next` fixado em `16.4.6`,
 compativel com a versao de Next.js do lockfile, no formato flat config.
 O pacote incorreto `eslint-plugin-next` foi removido e `npm run lint` chama
 diretamente o ESLint CLI. O aumento do lockfile inclui as dependencias reais

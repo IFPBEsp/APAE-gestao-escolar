@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/card";
 
 import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { EditarTurmaModal } from "@/components/turmas/EditarTurmaModal";
 import { Input } from "@/components/ui/input";
@@ -41,15 +41,9 @@ import {
 import { getAlunosComFrequencia } from "@/services/FrequenciaService";
 import { getEstatisticasTurma, contarAulasRealizadas } from "@/services/ChamadaService";
 
-interface VerInformacoesTurmaPageProps {
-  params: {
-    id: string;
-  };
-}
-
-export default function VerInformacoesTurmaPage({ params }: VerInformacoesTurmaPageProps) {
+export default function VerInformacoesTurmaPage() {
   const router = useRouter();
-  const turmaId = params.id;
+  const { id: turmaId } = useParams<{ id: string }>();
 
   const [turma, setTurma] = useState<TurmaDetalhe | null>(null);
   const [alunos, setAlunos] = useState<AlunoResumo[]>([]);
