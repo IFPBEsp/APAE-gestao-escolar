@@ -166,21 +166,23 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 "SELECT COUNT(*) FROM gestao_escolar.turma_aluno WHERE ativo = TRUE", Integer.class);
     }
 
-    private void verificarVinculosIntactos() {
-        assertThat(totalVinculos()).isEqualTo(4);
-        assertThat(totalVinculosAtivos()).isEqualTo(4);
-        assertThat(vinculos(TURMA_A_ID, ALUNO_A1_ID, true)).isEqualTo(1);
-        assertThat(vinculos(TURMA_B_ID, ALUNO_A1_ID, true)).isZero();
-        assertThat(vinculos(TURMA_B_ID, ALUNO_A1_ID, false)).isZero();
+    /** Fotografia da tabela turma_aluno, para comparar o estado antes e depois de uma operação. */
+    private List<String> snapshotVinculos() {
+        return jdbcTemplate.queryForList(
+                "SELECT CONCAT(turma_id, ':', paciente_id, ':', ativo) "
+                        + "FROM gestao_escolar.turma_aluno ORDER BY 1", String.class);
     }
 
     private void verificarTransferenciaNegada(String token, UUID alunoId, UUID novaTurmaId) throws Exception {
+        List<String> antes = snapshotVinculos();
+
         mockMvc.perform(patch(aluno(alunoId) + "/turma")
                         .header(AUTHORIZATION, bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(corpoTurma(novaTurmaId)))
                 .andExpect(status().isForbidden());
-        verificarVinculosIntactos();
+
+        assertThat(snapshotVinculos()).isEqualTo(antes);
     }
 
     @Test
@@ -375,13 +377,16 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     }
 
     private void verificarQueRetorna401ENadaMudou(String authorization) throws Exception {
+        List<String> antes = snapshotVinculos();
+
         for (MockHttpServletRequestBuilder requisicao : requisicoesProtegidas()) {
             if (authorization != null) {
                 requisicao.header(AUTHORIZATION, authorization);
             }
             mockMvc.perform(requisicao).andExpect(status().isUnauthorized());
         }
-        verificarVinculosIntactos();
+
+        assertThat(snapshotVinculos()).isEqualTo(antes);
     }
 
     @Test
