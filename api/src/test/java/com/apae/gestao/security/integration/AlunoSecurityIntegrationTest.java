@@ -12,10 +12,8 @@ import org.springframework.http.MediaType;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.containsString;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -58,7 +56,7 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(
                         ALUNO_A1_ID.toString(), ALUNO_A2_ID.toString(),
                         ALUNO_B1_ID.toString(), ALUNO_B2_ID.toString())))
-                .andExpect(content().string(containsString("\"totalElements\":4")));
+                .andExpect(jsonPath("$.page.totalElements").value(4));
     }
 
     @Test
@@ -69,14 +67,14 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].nome").value("Aluno A1"))
-                .andExpect(content().string(containsString("\"totalElements\":1")));
+                .andExpect(jsonPath("$.page.totalElements").value(1));
 
         mockMvc.perform(get(ALUNOS).param("page", "0").param("size", "2")
                         .header(AUTHORIZATION, bearer(tokenAdmin())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
-                .andExpect(content().string(containsString("\"totalElements\":4")))
-                .andExpect(content().string(containsString("\"totalPages\":2")));
+                .andExpect(jsonPath("$.page.totalElements").value(4))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
     }
 
     @Test
@@ -89,12 +87,12 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                         .header(AUTHORIZATION, bearer(tokenAdmin())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(3))
-                .andExpect(content().string(containsString("\"totalElements\":3")));
+                .andExpect(jsonPath("$.page.totalElements").value(3));
 
         mockMvc.perform(get(ALUNOS).param("apenasAtivos", "false")
                         .header(AUTHORIZATION, bearer(tokenAdmin())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("\"totalElements\":4")));
+                .andExpect(jsonPath("$.page.totalElements").value(4));
     }
 
     // ---- Professor ----
