@@ -125,6 +125,16 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         mockMvc.perform(get(aluno(ALUNO_A2_ID)).header(AUTHORIZATION, bearer(tokenProfessorA())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(ALUNO_A2_ID.toString()));
+
+        // cenário inverso: o Professor B consulta os alunos da Turma B
+        mockMvc.perform(get(aluno(ALUNO_B1_ID)).header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ALUNO_B1_ID.toString()))
+                .andExpect(jsonPath("$.nomeTurmaAtual").value("Turma B"));
+
+        mockMvc.perform(get(aluno(ALUNO_B2_ID)).header(AUTHORIZATION, bearer(tokenProfessorB())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ALUNO_B2_ID.toString()));
     }
 
     @Test
@@ -186,8 +196,11 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     }
 
     @Test
-    @DisplayName("Administrador atualiza a turma do aluno: vínculo anterior é desativado e o novo é ativado")
+    @DisplayName("Administrador atualiza a turma do aluno: vínculo anterior é desativado, o novo é ativado e o total de ativos não muda")
     void administradorAtualizaATurmaDoAluno() throws Exception {
+        int totalAntes = totalVinculos();
+        int ativosAntes = totalVinculosAtivos();
+
         mockMvc.perform(patch(aluno(ALUNO_A1_ID) + "/turma")
                         .header(AUTHORIZATION, bearer(tokenAdmin()))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -199,6 +212,28 @@ class AlunoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         assertThat(vinculos(TURMA_A_ID, ALUNO_A1_ID, true)).isZero();
         assertThat(vinculos(TURMA_A_ID, ALUNO_A1_ID, false)).isEqualTo(1);
         assertThat(vinculos(TURMA_B_ID, ALUNO_A1_ID, true)).isEqualTo(1);
+        assertThat(totalVinculosAtivos()).isEqualTo(ativosAntes);
+        assertThat(totalVinculos()).isEqualTo(totalAntes + 1);
+    }
+
+    @Test
+    @DisplayName("Administrador vincula a uma turma um aluno sem vínculo ativo prévio")
+    void administradorVinculaAlunoSemTurmaAtual() throws Exception {
+        jdbcTemplate.update("UPDATE gestao_escolar.turma_aluno SET ativo = FALSE "
+                + "WHERE turma_id = ? AND paciente_id = ?", TURMA_A_ID, ALUNO_A2_ID);
+        int ativosAntes = totalVinculosAtivos();
+
+        mockMvc.perform(patch(aluno(ALUNO_A2_ID) + "/turma")
+                        .header(AUTHORIZATION, bearer(tokenAdmin()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoTurma(TURMA_B_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ALUNO_A2_ID.toString()))
+                .andExpect(jsonPath("$.nomeTurmaAtual").value("Turma B"));
+
+        assertThat(vinculos(TURMA_A_ID, ALUNO_A2_ID, true)).isZero();
+        assertThat(vinculos(TURMA_B_ID, ALUNO_A2_ID, true)).isEqualTo(1);
+        assertThat(totalVinculosAtivos()).isEqualTo(ativosAntes + 1);
     }
 
     @Test
