@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "jest",
     "test:coverage": "jest --coverage"
   },
@@ -45,7 +45,7 @@
     "@types/react": "19.2.2",
     "autoprefixer": "10.4.19",
     "eslint": "^9.37.0",
-    "eslint-plugin-next": "^0.0.0",
+    "eslint-config-next": "16.4.6",
     "postcss": "^8.5.18",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
