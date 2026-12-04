@@ -12,7 +12,9 @@ function lerVariavel(nome: string, padrao: string): string {
 }
 
 function semBarraFinal(url: string): string {
-  return url.replace(/\/+$/, '');
+  let fim = url.length;
+  while (fim > 0 && url[fim - 1] === '/') fim--;
+  return url.slice(0, fim);
 }
 
 export const e2eEnv = {
