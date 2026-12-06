@@ -50,15 +50,16 @@ public class RelatorioService {
 
     @Transactional(readOnly = true)
     public List<RelatorioResponseDTO> listarTodos() {
-        List<Relatorio> relatorios = relatorioRepository.findAll();
-        if (isProfessorAutenticado()) {
-            Professor professor = obterProfessorAutenticado();
-            return relatorios.stream()
-                    .filter(r -> isRelatorioAcessivelPeloProfessor(r, professor))
-                    .map(this::toResponseDTO)
-                    .toList();
+        List<Relatorio> relatorios = relatorioRepository.findAllComProfessorETurma();
+        Professor professor = isProfessorAutenticado() ? obterProfessorAutenticado() : null;
+        if (relatorios.isEmpty()) {
+            return List.of();
         }
-        return relatorios.stream().map(this::toResponseDTO).toList();
+        DadosEmLote dados = carregarEmLote(relatorios);
+        return relatorios.stream()
+                .filter(r -> professor == null || isRelatorioAcessivelPeloProfessor(r, professor, dados))
+                .map(r -> toResponseDTO(r, dados))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -134,14 +135,9 @@ public class RelatorioService {
             List<Relatorio> relatorios = isAlunoVinculadoAoProfessor(alunoId, professor.getId())
                     ? relatorioRepository.findByPacienteId(alunoId)
                     : relatorioRepository.findByPacienteIdAndProfessor(alunoId, professor);
-            return relatorios.stream()
-                    .map(this::toResponseDTO)
-                    .toList();
+            return toResponses(relatorios);
         }
-        return relatorioRepository.findByPacienteId(alunoId)
-                .stream()
-                .map(this::toResponseDTO)
-                .toList();
+        return toResponses(relatorioRepository.findByPacienteId(alunoId));
     }
 
     private Professor obterProfessorAutenticado() {
@@ -201,6 +197,67 @@ public class RelatorioService {
         relatorio.setHabilidades(request.getHabilidades());
         relatorio.setEstrategias(request.getEstrategias());
         relatorio.setRecursos(request.getRecursos());
+    }
+
+    private record DadosEmLote(
+            java.util.Map<UUID, AlunoView> alunos,
+            java.util.Map<UUID, String> nomesUsuarios,
+            java.util.Map<UUID, List<TurmaAluno>> vinculosAtivos) {
+    }
+
+    private DadosEmLote carregarEmLote(List<Relatorio> relatorios) {
+        java.util.Set<UUID> alunoIds = new java.util.HashSet<>();
+        java.util.Set<UUID> usuarioIds = new java.util.HashSet<>();
+        for (Relatorio r : relatorios) {
+            alunoIds.add(r.getPacienteId());
+            if (r.getProfessor() != null) {
+                usuarioIds.add(r.getProfessor().getUsuarioId());
+            }
+        }
+        java.util.Map<UUID, AlunoView> alunos = new java.util.HashMap<>();
+        alunoRepository.findAllById(alunoIds).forEach(a -> alunos.put(a.getId(), a));
+        java.util.Map<UUID, String> nomes = new java.util.HashMap<>();
+        usuarioRepository.findAllById(usuarioIds).forEach(u -> nomes.put(u.getId(), u.getNomeCompleto()));
+        java.util.Map<UUID, List<TurmaAluno>> vinculos = turmaAlunoRepository
+                .findAllByPacienteIdInAndAtivoTrue(alunoIds).stream()
+                .collect(java.util.stream.Collectors.groupingBy(TurmaAluno::getPacienteId));
+        return new DadosEmLote(alunos, nomes, vinculos);
+    }
+
+    private List<RelatorioResponseDTO> toResponses(List<Relatorio> relatorios) {
+        if (relatorios.isEmpty()) {
+            return List.of();
+        }
+        DadosEmLote dados = carregarEmLote(relatorios);
+        return relatorios.stream().map(r -> toResponseDTO(r, dados)).toList();
+    }
+
+    private boolean isRelatorioAcessivelPeloProfessor(Relatorio relatorio, Professor professor, DadosEmLote dados) {
+        if (relatorio.getProfessor() != null && professor.getId().equals(relatorio.getProfessor().getId())) {
+            return true;
+        }
+        return dados.vinculosAtivos().getOrDefault(relatorio.getPacienteId(), List.of()).stream()
+                .map(TurmaAluno::getTurma)
+                .anyMatch(t -> t != null && t.getProfessor() != null
+                        && professor.getId().equals(t.getProfessor().getId()));
+    }
+
+    private RelatorioResponseDTO toResponseDTO(Relatorio relatorio, DadosEmLote dados) {
+        AlunoView aluno = dados.alunos().get(relatorio.getPacienteId());
+        Professor professor = relatorio.getProfessor();
+        Turma turma = relatorio.getTurma();
+        return new RelatorioResponseDTO(
+                relatorio.getId(),
+                relatorio.getPacienteId(),
+                relatorio.getAtividades(),
+                relatorio.getHabilidades(),
+                relatorio.getEstrategias(),
+                relatorio.getRecursos(),
+                aluno != null ? aluno.getNomeCompleto() : null,
+                aluno != null ? aluno.getDataDeNascimento() : null,
+                turma != null ? turma.getNome() : null,
+                professor == null ? null : dados.nomesUsuarios().get(professor.getUsuarioId()),
+                relatorio.getCreatedAt());
     }
 
     private RelatorioResponseDTO toResponseDTO(Relatorio relatorio) {

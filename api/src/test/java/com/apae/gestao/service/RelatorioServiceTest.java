@@ -156,6 +156,12 @@ class RelatorioServiceTest {
         SecurityContextHolder.clearContext();
     }
 
+    private void configurarMapeamentoEmLote() {
+        when(alunoRepository.findAllById(java.util.Set.of(alunoId))).thenReturn(List.of(aluno));
+        when(usuarioRepository.findAllById(java.util.Set.of(professorUsuarioId)))
+                .thenReturn(List.of(usuarioProfessor));
+    }
+
     private void configurarMapeamentoDoRelatorio() {
         when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
         when(usuarioRepository.findById(professorUsuarioId))
@@ -169,8 +175,8 @@ class RelatorioServiceTest {
         @Test
         @DisplayName("Deve retornar relatórios convertidos para DTO")
         void deveRetornarRelatoriosMapeadosParaDTO() {
-            configurarMapeamentoDoRelatorio();
-            when(relatorioRepository.findAll()).thenReturn(List.of(relatorio));
+            configurarMapeamentoEmLote();
+            when(relatorioRepository.findAllComProfessorETurma()).thenReturn(List.of(relatorio));
 
             List<RelatorioResponseDTO> resultado = relatorioService.listarTodos();
 
@@ -184,13 +190,13 @@ class RelatorioServiceTest {
             assertThat(resultado.get(0).getProfessorNome()).isEqualTo("Maria Silva");
             assertThat(resultado.get(0).getAtividades()).isEqualTo("Atividades realizadas");
 
-            verify(relatorioRepository).findAll();
+            verify(relatorioRepository).findAllComProfessorETurma();
         }
 
         @Test
         @DisplayName("Deve retornar lista vazia quando não houver relatórios")
         void deveRetornarListaVaziaQuandoNaoExistiremRelatorios() {
-            when(relatorioRepository.findAll()).thenReturn(List.of());
+            when(relatorioRepository.findAllComProfessorETurma()).thenReturn(List.of());
 
             List<RelatorioResponseDTO> resultado = relatorioService.listarTodos();
 
@@ -203,8 +209,7 @@ class RelatorioServiceTest {
             Professor outroProfessor = new Professor();
             outroProfessor.setId(UUID.randomUUID());
             relatorio.setProfessor(outroProfessor);
-            when(turmaAlunoRepository.findAllByPacienteIdAndAtivoTrue(alunoId)).thenReturn(List.of());
-            when(relatorioRepository.findAll()).thenReturn(List.of(relatorio));
+            when(relatorioRepository.findAllComProfessorETurma()).thenReturn(List.of(relatorio));
 
             List<RelatorioResponseDTO> resultado = relatorioService.listarTodos();
 
@@ -626,7 +631,7 @@ class RelatorioServiceTest {
         @Test
         @DisplayName("Deve retornar relatórios associados ao aluno")
         void deveRetornarRelatoriosDoAluno() {
-            configurarMapeamentoDoRelatorio();
+            configurarMapeamentoEmLote();
             when(relatorioRepository.findByPacienteId(alunoId))
                     .thenReturn(List.of(relatorio));
 
@@ -654,7 +659,7 @@ class RelatorioServiceTest {
         @Test
         @DisplayName("Deve retornar apenas relatórios de autoria do professor quando não houver vínculo ativo com o aluno")
         void deveRetornarApenasAutoriaQuandoSemVinculoAtivo() {
-            configurarMapeamentoDoRelatorio();
+            configurarMapeamentoEmLote();
             when(turmaAlunoRepository.findAllByPacienteIdAndAtivoTrue(alunoId)).thenReturn(List.of());
             when(relatorioRepository.findByPacienteIdAndProfessor(alunoId, professor))
                     .thenReturn(List.of(relatorio));
