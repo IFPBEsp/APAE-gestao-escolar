@@ -76,4 +76,22 @@ class AvaliacaoQueryCountIntegrationTest extends AbstractSecurityIntegrationTest
     void listagemGeralDoProfessorTemQueriesConstantes() throws Exception {
         verificarConstante(tokenProfessorA(), "/api/avaliacoes");
     }
+
+    @Test
+    @DisplayName("Listagem por aluno do administrador executa quantidade constante de queries")
+    void listagemPorAlunoDoAdministradorTemQueriesConstantes() throws Exception {
+        verificarConstante(tokenAdmin(), "/api/avaliacoes/alunos/" + ALUNO_A1_ID);
+    }
+
+    @Test
+    @DisplayName("Listagem por aluno do professor executa quantidade constante de queries")
+    void listagemPorAlunoDoProfessorTemQueriesConstantes() throws Exception {
+        verificarConstante(tokenProfessorA(), "/api/avaliacoes/alunos/" + ALUNO_A1_ID);
+    }
+
+    @Test
+    @DisplayName("Listagem por professor executa quantidade constante de queries")
+    void listagemPorProfessorTemQueriesConstantes() throws Exception {
+        verificarConstante(tokenProfessorA(), "/api/avaliacoes/professores/" + PROFESSOR_A_ID);
+    }
 }
