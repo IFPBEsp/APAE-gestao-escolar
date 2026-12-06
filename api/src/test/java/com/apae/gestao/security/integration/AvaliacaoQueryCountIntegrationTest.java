@@ -21,7 +21,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Evidência de medição da #540: o número de queries das listagens de
  * avaliações deve permanecer constante, independentemente da quantidade de itens.
  */
-@org.junit.jupiter.api.Disabled("Ativado junto com a correção do N+1 (#540)")
 class AvaliacaoQueryCountIntegrationTest extends AbstractSecurityIntegrationTest {
 
     private static final int POUCOS = 4;
