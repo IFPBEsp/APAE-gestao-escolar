@@ -3,17 +3,15 @@ import { request } from '@playwright/test';
 import { ADMIN_STORAGE_STATE, e2eEnv } from './env';
 
 type StorageState = {
-  origins: { origin: string; localStorage: { name: string; value: string }[] }[];
+  cookies: { name: string; value: string }[];
 };
 
 export function lerTokenAdmin(storageStatePath: string = ADMIN_STORAGE_STATE): string {
   const state = JSON.parse(fs.readFileSync(storageStatePath, 'utf-8')) as StorageState;
-  const token = state.origins
-    .flatMap((o) => o.localStorage)
-    .find((item) => item.name === 'token')?.value;
+  const token = state.cookies.find((c) => c.name === 'apae_session')?.value;
 
   if (!token) {
-    throw new Error(`[E2E] Token não encontrado no localStorage de ${storageStatePath}`);
+    throw new Error(`[E2E] Cookie de sessão não encontrado em ${storageStatePath}`);
   }
   return token;
 }

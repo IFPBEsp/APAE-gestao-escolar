@@ -4,28 +4,36 @@ import com.apae.gestao.dto.auth.LoginRequestDTO;
 import com.apae.gestao.dto.auth.LoginResponseDTO;
 import com.apae.gestao.dto.auth.PrimeiroAcessoRequestDTO;
 import com.apae.gestao.dto.auth.RedefinirSenhaRequestDTO;
+import com.apae.gestao.dto.auth.SessaoResponseDTO;
 import com.apae.gestao.auth.service.AuthService;
+import com.apae.gestao.security.AuthCookieService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthCookieService authCookieService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthCookieService authCookieService) {
         this.authService = authService;
+        this.authCookieService = authCookieService;
     }
 
     @PostMapping("/login")
     @Operation(
             summary = "Login de usuário",
-            description = "Realiza login de administrador ou professor. Professores em primeiro acesso devem informar o CPF (somente dígitos) como senha. " +
+            description = "Realiza login de administrador ou professor. O token JWT é entregue em cookie HttpOnly (não vem no corpo). Professores em primeiro acesso devem informar o CPF (somente dígitos) como senha. " +
                     "Se o professor estiver em primeiro acesso, a API retornará 403 com a mensagem \"PRIMEIRO_ACESSO\" para que o front redirecione para a tela de definição de nova senha."
     )
     @ApiResponses({
@@ -37,7 +45,43 @@ public class AuthController {
 
         LoginResponseDTO response = authService.login(request);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, authCookieService.criar(response.getToken()).toString())
+                .body(response);
+    }
+
+    @GetMapping("/me")
+    @Operation(
+            summary = "Identidade da sessão atual",
+            description = "Retorna e-mail, papel e id do usuário autenticado pelo cookie de sessão."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sessão válida"),
+            @ApiResponse(responseCode = "401", description = "Sem sessão ou sessão inválida/expirada")
+    })
+    public ResponseEntity<SessaoResponseDTO> me(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+
+        String role = authentication.getAuthorities().stream()
+                .findFirst()
+                .map(a -> a.getAuthority().replaceFirst("^ROLE_", ""))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+
+        return ResponseEntity.ok(authService.obterSessao(authentication.getName(), role));
+    }
+
+    @PostMapping("/logout")
+    @Operation(
+            summary = "Encerrar sessão",
+            description = "Remove o cookie de sessão com os mesmos atributos usados na criação."
+    )
+    @ApiResponse(responseCode = "204", description = "Sessão encerrada")
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, authCookieService.expirar().toString())
+                .build();
     }
 
     @PostMapping("/primeiro-acesso")

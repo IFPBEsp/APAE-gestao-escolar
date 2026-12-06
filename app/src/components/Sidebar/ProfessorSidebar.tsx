@@ -1,5 +1,6 @@
 'use client'
 
+import { useAuth } from '@/contexts/AuthContext';
 import { Home, BookOpen, LogOut, Menu, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
@@ -47,10 +48,12 @@ export default function ProfessorSidebar({
     },
   ];
 
-  const handleLogout = () => {
+  const { logout } = useAuth();
+  const handleLogout = async () => {
     if (onLogout) {
       onLogout();
     } else {
+      await logout();
       router.push("/");
     }
     // Fecha o menu móvel se estiver aberto

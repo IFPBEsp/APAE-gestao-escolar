@@ -26,18 +26,11 @@ export default function LoginComponent({ tipoPredefinido }: LoginProps) {
 
     try {
       const data = await loginService(email, senha);
-      const { token, role, id } = data;
+      const { role, id } = data;
 
-      //  Salva no localStorage (ainda necessário para token)
-      localStorage.setItem("token", token);
-      localStorage.setItem("role", role);
-
-      //  Salva no contexto (que também salva usuarioLogado no localStorage)
+      // Atualiza o contexto (o token fica só no cookie HttpOnly)
       login({ id, email, role });
 
-      // Cookies
-      document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Strict`;
-      document.cookie = `role=${role}; path=/; max-age=86400; SameSite=Strict`;
 
       // Redirecionamento
       if (role === "ADMIN") {

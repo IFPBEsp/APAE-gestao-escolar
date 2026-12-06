@@ -11,9 +11,14 @@ setup('login do administrador', async ({ page }) => {
   await page.waitForURL(/\/admin(\/|$|\?)/);
 
   const cookies = await page.context().cookies();
-  expect(cookies.find((c) => c.name === 'token')?.value).toBeTruthy();
-  expect(cookies.find((c) => c.name === 'role')?.value).toBe('ADMIN');
-  expect(await page.evaluate(() => localStorage.getItem('token'))).toBeTruthy();
+  const sessao = cookies.find((c) => c.name === 'apae_session');
+  expect(sessao?.value).toBeTruthy();
+  expect(sessao?.httpOnly).toBe(true);
+  expect(cookies.find((c) => c.name === 'token')).toBeUndefined();
+  expect(cookies.find((c) => c.name === 'role')).toBeUndefined();
+  expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('token'))).toBeNull();
+  expect(await page.evaluate(() => document.cookie)).not.toContain('apae_session');
 
   await page.context().storageState({ path: ADMIN_STORAGE_STATE });
 });

@@ -23,6 +23,11 @@ public class JwtService {
         return Keys.hmacShaKeyFor(secret.getBytes());
     }
 
+    // Tempo de vida do token em segundos (usado como Max-Age do cookie de sessão)
+    public long getExpirationSeconds() {
+        return expiration / 1000;
+    }
+
     // Gera o token
     public String generateToken(String subject, String role) {
         return Jwts.builder()

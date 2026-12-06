@@ -5,6 +5,7 @@ import com.apae.gestao.dto.auth.LoginRequestDTO;
 import com.apae.gestao.dto.auth.LoginResponseDTO;
 import com.apae.gestao.dto.auth.PrimeiroAcessoRequestDTO;
 import com.apae.gestao.dto.auth.RedefinirSenhaRequestDTO;
+import com.apae.gestao.security.AuthCookieService;
 import com.apae.gestao.security.JwtService;
 import com.apae.gestao.auth.service.AuthService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
@@ -27,12 +29,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AuthController.class)
+@Import(AuthCookieService.class)
 @DisplayName("AuthController - Testes de Camada Web")
 class AuthControllerTest {
 
@@ -64,6 +68,7 @@ class AuthControllerTest {
     @BeforeEach
     void resetMocks() {
         Mockito.reset(authService);
+        when(jwtService.getExpirationSeconds()).thenReturn(86400L);
     }
 
     @Nested
@@ -71,7 +76,7 @@ class AuthControllerTest {
     class Login {
 
         @Test
-        @DisplayName("Deve retornar 200 OK com token e role quando as credenciais sao validas")
+        @DisplayName("Deve retornar 200 OK com cookie de sessao e role quando as credenciais sao validas")
         void deveRetornar200_QuandoCredenciaisValidas() throws Exception {
             LoginRequestDTO request = new LoginRequestDTO("admin@apae.org.br", "senhaSegura123");
 
@@ -85,7 +90,12 @@ class AuthControllerTest {
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                    .andExpect(jsonPath("$.token").value("jwt-token-fake"))
+                    .andExpect(jsonPath("$.token").doesNotExist())
+                    .andExpect(header().string("Set-Cookie", containsString("apae_session=jwt-token-fake")))
+                    .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+                    .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")))
+                    .andExpect(header().string("Set-Cookie", containsString("Path=/gestao-escolar")))
+                    .andExpect(header().string("Set-Cookie", containsString("Max-Age=86400")))
                     .andExpect(jsonPath("$.role").value("ADMIN"))
                     .andExpect(jsonPath("$.id").value(professorId.toString()));
 
