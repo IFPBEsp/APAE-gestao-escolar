@@ -22,7 +22,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Evidência de medição da #540: o número de queries da consulta de chamada
  * deve permanecer constante, independentemente da quantidade de alunos.
  */
-@org.junit.jupiter.api.Disabled("Ativado junto com a correção do N+1 (#540)")
 class PresencaQueryCountIntegrationTest extends AbstractSecurityIntegrationTest {
 
     private static final int POUCOS = 4;
