@@ -149,6 +149,13 @@ class AvaliacaoServiceTest {
                 .thenReturn(List.of(turmaAluno));
     }
 
+    private void configurarRelacionamentosEmLote() {
+        when(alunoRepository.findAllById(java.util.Set.of(alunoId))).thenReturn(List.of(aluno));
+        when(usuarioRepository.findAllById(java.util.Set.of(usuarioId))).thenReturn(List.of(usuario));
+        when(turmaAlunoRepository.findAllByPacienteIdInAndAtivoTrue(java.util.Set.of(alunoId)))
+                .thenReturn(List.of(turmaAluno));
+    }
+
     private void configurarSave() {
         when(avaliacaoRepository.save(any(Avaliacao.class))).thenAnswer(invocation -> {
             Avaliacao salva = invocation.getArgument(0);
@@ -234,7 +241,7 @@ class AvaliacaoServiceTest {
         @Test
         @DisplayName("Deve listar avaliações")
         void deveListarAvaliacoes() {
-            configurarRelacionamentos();
+            configurarRelacionamentosEmLote();
             when(avaliacaoRepository.findAllByOrderByDataAvaliacaoDesc())
                     .thenReturn(List.of(avaliacao));
 
@@ -258,10 +265,6 @@ class AvaliacaoServiceTest {
         @Test
         @DisplayName("Deve usar valores alternativos quando não houver turma ou nomes relacionados")
         void deveTratarRelacionamentosAusentes() {
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.empty());
-            when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.empty());
-            when(turmaAlunoRepository.findAllByPacienteIdAndAtivoTrue(alunoId))
-                    .thenReturn(List.of());
             when(avaliacaoRepository.findAllByOrderByDataAvaliacaoDesc())
                     .thenReturn(List.of(avaliacao));
 
