@@ -12,10 +12,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.sql.Timestamp;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -42,6 +45,8 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     private static final String DESCRICAO_A1 = "Avaliação original do professor A";
     private static final String DESCRICAO_B1 = "Avaliação original do professor B";
 
+    private static final String DATA_PADRAO = "2026-03-02 10:00:00";
+
     @BeforeEach
     void prepararAvaliacoes() {
         inserirAvaliacao(AVALIACAO_A1_ID, DESCRICAO_A1, ALUNO_A1_ID, PROFESSOR_A_ID);
@@ -51,9 +56,13 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     // ---- Apoio ----
 
     private void inserirAvaliacao(UUID id, String descricao, UUID alunoId, UUID professorId) {
+        inserirAvaliacao(id, descricao, alunoId, professorId, DATA_PADRAO);
+    }
+
+    private void inserirAvaliacao(UUID id, String descricao, UUID alunoId, UUID professorId, String dataHora) {
         jdbcTemplate.update("INSERT INTO gestao_escolar.avaliacoes "
                         + "(id, descricao, data_avaliacao, paciente_id, professor_id) VALUES (?, ?, ?, ?, ?)",
-                id, descricao, Timestamp.valueOf("2026-03-02 10:00:00"), alunoId, professorId);
+                id, descricao, Timestamp.valueOf(dataHora), alunoId, professorId);
     }
 
     private void vincularAlunoA1AoProfessorB() {
@@ -85,6 +94,12 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 "SELECT professor_id FROM gestao_escolar.avaliacoes WHERE id = ?", UUID.class, id);
     }
 
+    /** Retrato completo da tabela (quantidade e conteúdo), para comparar antes e depois de uma requisição negada. */
+    private List<Map<String, Object>> estadoDasAvaliacoes() {
+        return jdbcTemplate.queryForList("SELECT id, descricao, data_avaliacao, paciente_id, professor_id "
+                + "FROM gestao_escolar.avaliacoes ORDER BY id");
+    }
+
     private static String corpo(String descricao, UUID alunoId, UUID professorId) {
         String professor = professorId == null ? "" : ",\"professorId\":\"" + professorId + "\"";
         return "{\"descricao\":\"" + descricao + "\",\"alunoId\":\"" + alunoId + "\"" + professor + "}";
@@ -114,6 +129,15 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .content(corpo("Texto qualquer", ALUNO_A1_ID, null));
     }
 
+    private void esperar401SemAlterarBanco(MockHttpServletRequestBuilder requisicao) throws Exception {
+        List<Map<String, Object>> antes = estadoDasAvaliacoes();
+
+        mockMvc.perform(requisicao).andExpect(status().isUnauthorized());
+
+        assertEquals(antes, estadoDasAvaliacoes(),
+                "Requisição não autenticada não pode alterar as avaliações no banco");
+    }
+
     static Stream<Arguments> rotasAvaliacao() {
         return Stream.of(
                 Arguments.of(HttpMethod.GET, BASE),
@@ -135,7 +159,7 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(jsonPath("$.alunoId").value(ALUNO_A2_ID.toString()))
                 .andExpect(jsonPath("$.professorId").value(PROFESSOR_A_ID.toString()));
 
-        org.junit.jupiter.api.Assertions.assertEquals(2, totalAvaliacoesDoProfessor(PROFESSOR_A_ID));
+        assertEquals(2, totalAvaliacoesDoProfessor(PROFESSOR_A_ID));
     }
 
     @Test
@@ -145,8 +169,8 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.professorId").value(PROFESSOR_A_ID.toString()));
 
-        org.junit.jupiter.api.Assertions.assertEquals(2, totalAvaliacoesDoProfessor(PROFESSOR_A_ID));
-        org.junit.jupiter.api.Assertions.assertEquals(1, totalAvaliacoesDoProfessor(PROFESSOR_B_ID));
+        assertEquals(2, totalAvaliacoesDoProfessor(PROFESSOR_A_ID));
+        assertEquals(1, totalAvaliacoesDoProfessor(PROFESSOR_B_ID));
     }
 
     @Test
@@ -155,7 +179,7 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         criar(tokenProfessorA(), corpo("Aluno de outra turma", ALUNO_B2_ID, null))
                 .andExpect(status().isForbidden());
 
-        org.junit.jupiter.api.Assertions.assertEquals(2, totalAvaliacoes());
+        assertEquals(2, totalAvaliacoes());
     }
 
     // ---- Atualização ----
@@ -167,7 +191,7 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.professorId").value(PROFESSOR_A_ID.toString()));
 
-        org.junit.jupiter.api.Assertions.assertEquals("Descrição atualizada", descricaoNoBanco(AVALIACAO_A1_ID));
+        assertEquals("Descrição atualizada", descricaoNoBanco(AVALIACAO_A1_ID));
     }
 
     @Test
@@ -176,8 +200,8 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         atualizar(tokenProfessorA(), AVALIACAO_B1_ID, corpo("Edição indevida", ALUNO_B1_ID, null))
                 .andExpect(status().isForbidden());
 
-        org.junit.jupiter.api.Assertions.assertEquals(DESCRICAO_B1, descricaoNoBanco(AVALIACAO_B1_ID));
-        org.junit.jupiter.api.Assertions.assertEquals(PROFESSOR_B_ID, professorNoBanco(AVALIACAO_B1_ID));
+        assertEquals(DESCRICAO_B1, descricaoNoBanco(AVALIACAO_B1_ID));
+        assertEquals(PROFESSOR_B_ID, professorNoBanco(AVALIACAO_B1_ID));
     }
 
     @Test
@@ -188,8 +212,8 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         atualizar(tokenProfessorB(), AVALIACAO_A1_ID, corpo("Edição indevida", ALUNO_A1_ID, null))
                 .andExpect(status().isForbidden());
 
-        org.junit.jupiter.api.Assertions.assertEquals(DESCRICAO_A1, descricaoNoBanco(AVALIACAO_A1_ID));
-        org.junit.jupiter.api.Assertions.assertEquals(PROFESSOR_A_ID, professorNoBanco(AVALIACAO_A1_ID));
+        assertEquals(DESCRICAO_A1, descricaoNoBanco(AVALIACAO_A1_ID));
+        assertEquals(PROFESSOR_A_ID, professorNoBanco(AVALIACAO_A1_ID));
     }
 
     @Test
@@ -198,8 +222,8 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
         atualizar(tokenProfessorA(), AVALIACAO_A1_ID, corpo("Mudando de aluno", ALUNO_B1_ID, null))
                 .andExpect(status().isForbidden());
 
-        org.junit.jupiter.api.Assertions.assertEquals(ALUNO_A1_ID, alunoNoBanco(AVALIACAO_A1_ID));
-        org.junit.jupiter.api.Assertions.assertEquals(DESCRICAO_A1, descricaoNoBanco(AVALIACAO_A1_ID));
+        assertEquals(ALUNO_A1_ID, alunoNoBanco(AVALIACAO_A1_ID));
+        assertEquals(DESCRICAO_A1, descricaoNoBanco(AVALIACAO_A1_ID));
     }
 
     @Test
@@ -209,7 +233,7 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.professorId").value(PROFESSOR_A_ID.toString()));
 
-        org.junit.jupiter.api.Assertions.assertEquals(PROFESSOR_A_ID, professorNoBanco(AVALIACAO_A1_ID));
+        assertEquals(PROFESSOR_A_ID, professorNoBanco(AVALIACAO_A1_ID));
     }
 
     // ---- Exclusão ----
@@ -219,8 +243,8 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     void professorExcluiPropriaAvaliacao() throws Exception {
         excluir(tokenProfessorA(), AVALIACAO_A1_ID).andExpect(status().isNoContent());
 
-        org.junit.jupiter.api.Assertions.assertEquals(1, totalAvaliacoes());
-        org.junit.jupiter.api.Assertions.assertEquals(0, totalAvaliacoesDoProfessor(PROFESSOR_A_ID));
+        assertEquals(1, totalAvaliacoes());
+        assertEquals(0, totalAvaliacoesDoProfessor(PROFESSOR_A_ID));
     }
 
     @Test
@@ -228,7 +252,7 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
     void professorNaoExcluiAvaliacaoDeOutroProfessor() throws Exception {
         excluir(tokenProfessorA(), AVALIACAO_B1_ID).andExpect(status().isForbidden());
 
-        org.junit.jupiter.api.Assertions.assertEquals(2, totalAvaliacoes());
+        assertEquals(2, totalAvaliacoes());
     }
 
     @Test
@@ -238,7 +262,7 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
 
         excluir(tokenProfessorB(), AVALIACAO_A1_ID).andExpect(status().isForbidden());
 
-        org.junit.jupiter.api.Assertions.assertEquals(2, totalAvaliacoes());
+        assertEquals(2, totalAvaliacoes());
     }
 
     // ---- Consultas ----
@@ -282,6 +306,37 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    @DisplayName("Professor ativo enxerga avaliação anterior de outro professor para aluno vinculado, e o outro professor vê só a sua")
+    void historicoComMultiplosAutoresRespeitaVinculo() throws Exception {
+        UUID avaliacaoAnteriorId = UUID.fromString("a6000000-0000-4000-8000-000000000003");
+        inserirAvaliacao(avaliacaoAnteriorId, "Avaliação anterior escrita pelo professor B",
+                ALUNO_A1_ID, PROFESSOR_B_ID, "2026-02-16 09:00:00");
+
+        // Professor A (vinculado ao aluno A1) vê o histórico completo do aluno, com os dois autores
+        consultar(tokenProfessorA(), BASE + "/alunos/" + ALUNO_A1_ID)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].id",
+                        containsInAnyOrder(AVALIACAO_A1_ID.toString(), avaliacaoAnteriorId.toString())));
+
+        // A listagem geral inclui a avaliação anterior, mas continua sem a do aluno B1
+        consultar(tokenProfessorA(), BASE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].id",
+                        containsInAnyOrder(AVALIACAO_A1_ID.toString(), avaliacaoAnteriorId.toString())));
+
+        // A consulta por ID da avaliação anterior também é permitida ao professor vinculado
+        consultar(tokenProfessorA(), BASE + "/" + avaliacaoAnteriorId).andExpect(status().isOk());
+
+        // Professor B não tem vínculo com o aluno A1: vê apenas a avaliação que ele mesmo escreveu
+        consultar(tokenProfessorB(), BASE + "/alunos/" + ALUNO_A1_ID)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[*].id", containsInAnyOrder(avaliacaoAnteriorId.toString())));
+    }
+
     // ---- Administrador ----
 
     @Test
@@ -303,34 +358,63 @@ class AvaliacaoSecurityIntegrationTest extends AbstractSecurityIntegrationTest {
                 .andExpect(jsonPath("$[*].id", containsInAnyOrder(AVALIACAO_B1_ID.toString())));
     }
 
+    @Test
+    @DisplayName("Administrador não cria avaliação (somente professor escreve avaliações)")
+    void administradorNaoCriaAvaliacao() throws Exception {
+        List<Map<String, Object>> antes = estadoDasAvaliacoes();
+
+        criar(tokenAdmin(), corpo("Criação indevida pelo administrador", ALUNO_A1_ID, null))
+                .andExpect(status().isForbidden());
+
+        assertEquals(antes, estadoDasAvaliacoes());
+    }
+
+    @Test
+    @DisplayName("Administrador não atualiza avaliação de professor")
+    void administradorNaoAtualizaAvaliacao() throws Exception {
+        List<Map<String, Object>> antes = estadoDasAvaliacoes();
+
+        atualizar(tokenAdmin(), AVALIACAO_A1_ID, corpo("Edição indevida pelo administrador", ALUNO_A1_ID, null))
+                .andExpect(status().isForbidden());
+
+        assertEquals(antes, estadoDasAvaliacoes());
+    }
+
+    @Test
+    @DisplayName("Administrador não exclui avaliação de professor")
+    void administradorNaoExcluiAvaliacao() throws Exception {
+        List<Map<String, Object>> antes = estadoDasAvaliacoes();
+
+        excluir(tokenAdmin(), AVALIACAO_B1_ID).andExpect(status().isForbidden());
+
+        assertEquals(antes, estadoDasAvaliacoes());
+    }
+
     // ---- Autenticação ausente, inválida ou expirada ----
 
     @ParameterizedTest(name = "401 sem token em {0} {1}")
     @MethodSource("rotasAvaliacao")
     void retorna401SemToken(HttpMethod metodo, String rota) throws Exception {
-        mockMvc.perform(requisicao(metodo, rota)).andExpect(status().isUnauthorized());
+        esperar401SemAlterarBanco(requisicao(metodo, rota));
     }
 
     @ParameterizedTest(name = "401 com token malformado em {0} {1}")
     @MethodSource("rotasAvaliacao")
     void retorna401ComTokenMalformado(HttpMethod metodo, String rota) throws Exception {
-        mockMvc.perform(requisicao(metodo, rota).header(AUTHORIZATION, bearer(tokenMalformado())))
-                .andExpect(status().isUnauthorized());
+        esperar401SemAlterarBanco(requisicao(metodo, rota).header(AUTHORIZATION, bearer(tokenMalformado())));
     }
 
     @ParameterizedTest(name = "401 com assinatura inválida em {0} {1}")
     @MethodSource("rotasAvaliacao")
     void retorna401ComAssinaturaInvalida(HttpMethod metodo, String rota) throws Exception {
-        mockMvc.perform(requisicao(metodo, rota).header(AUTHORIZATION,
-                        bearer(tokenAssinaturaInvalida(PROFESSOR_A_EMAIL, "TEACHER"))))
-                .andExpect(status().isUnauthorized());
+        esperar401SemAlterarBanco(requisicao(metodo, rota).header(AUTHORIZATION,
+                bearer(tokenAssinaturaInvalida(PROFESSOR_A_EMAIL, "TEACHER"))));
     }
 
     @ParameterizedTest(name = "401 com token expirado em {0} {1}")
     @MethodSource("rotasAvaliacao")
     void retorna401ComTokenExpirado(HttpMethod metodo, String rota) throws Exception {
-        mockMvc.perform(requisicao(metodo, rota).header(AUTHORIZATION,
-                        bearer(tokenExpirado(PROFESSOR_A_EMAIL, "TEACHER"))))
-                .andExpect(status().isUnauthorized());
+        esperar401SemAlterarBanco(requisicao(metodo, rota).header(AUTHORIZATION,
+                bearer(tokenExpirado(PROFESSOR_A_EMAIL, "TEACHER"))));
     }
 }
