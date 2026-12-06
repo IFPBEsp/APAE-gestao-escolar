@@ -12,10 +12,13 @@ import java.util.UUID;
 @Repository
 public interface AvaliacaoRepository extends JpaRepository<Avaliacao, UUID> {
 
+    @EntityGraph(attributePaths = "professor")
     List<Avaliacao> findByPacienteIdOrderByDataAvaliacaoDesc(UUID pacienteId);
 
+    @EntityGraph(attributePaths = "professor")
     List<Avaliacao> findByProfessorOrderByDataAvaliacaoDesc(Professor professor);
 
+    @EntityGraph(attributePaths = "professor")
     List<Avaliacao> findByPacienteIdAndProfessorOrderByDataAvaliacaoDesc(UUID pacienteId, Professor professor);
 
     @EntityGraph(attributePaths = "professor")

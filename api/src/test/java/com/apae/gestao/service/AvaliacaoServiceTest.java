@@ -355,7 +355,7 @@ class AvaliacaoServiceTest {
         @Test
         @DisplayName("Deve listar avaliações de um aluno")
         void deveListarPorAluno() {
-            configurarRelacionamentos();
+            configurarRelacionamentosEmLote();
             when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
             when(avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId))
                     .thenReturn(List.of(avaliacao));
@@ -385,7 +385,7 @@ class AvaliacaoServiceTest {
         void deveListarApenasAutoriaQuandoSemVinculoAtivo() {
             when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
             when(turmaAlunoRepository.findAllByPacienteIdAndAtivoTrue(alunoId)).thenReturn(List.of());
-            when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(usuario));
+            when(usuarioRepository.findAllById(java.util.Set.of(usuarioId))).thenReturn(List.of(usuario));
             when(avaliacaoRepository.findByPacienteIdAndProfessorOrderByDataAvaliacaoDesc(alunoId, professor))
                     .thenReturn(List.of(avaliacao));
 
@@ -405,7 +405,7 @@ class AvaliacaoServiceTest {
         @Test
         @DisplayName("Deve listar avaliações de um professor")
         void deveListarPorProfessor() {
-            configurarRelacionamentos();
+            configurarRelacionamentosEmLote();
             when(professorRepository.findById(professorId)).thenReturn(Optional.of(professor));
             when(avaliacaoRepository.findByProfessorOrderByDataAvaliacaoDesc(professor))
                     .thenReturn(List.of(avaliacao));

@@ -104,14 +104,9 @@ public class AvaliacaoService {
             List<Avaliacao> avaliacoes = isAlunoVinculadoAoProfessor(alunoId, professor.getId())
                     ? avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId)
                     : avaliacaoRepository.findByPacienteIdAndProfessorOrderByDataAvaliacaoDesc(alunoId, professor);
-            return avaliacoes.stream()
-                    .map(this::toResponse)
-                    .toList();
+            return toResponses(avaliacoes);
         }
-        return avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId));
     }
 
     @Transactional(readOnly = true)
@@ -124,10 +119,7 @@ public class AvaliacaoService {
         }
         Professor professor = professorRepository.findById(professorId)
                 .orElseThrow(() -> new EntityNotFoundException(PROFESSOR_NAO_ENCONTRADO));
-        return avaliacaoRepository.findByProfessorOrderByDataAvaliacaoDesc(professor)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(avaliacaoRepository.findByProfessorOrderByDataAvaliacaoDesc(professor));
     }
 
     @Transactional
@@ -242,6 +234,16 @@ public class AvaliacaoService {
                 .collect(Collectors.groupingBy(TurmaAluno::getPacienteId));
 
         return new DadosEmLote(nomesAlunos, nomesUsuarios, vinculosAtivos);
+    }
+
+    private List<AvaliacaoResponseDTO> toResponses(List<Avaliacao> avaliacoes) {
+        if (avaliacoes.isEmpty()) {
+            return List.of();
+        }
+        DadosEmLote dados = carregarEmLote(avaliacoes);
+        return avaliacoes.stream()
+                .map(av -> toResponse(av, dados))
+                .toList();
     }
 
     private AvaliacaoResponseDTO toResponse(Avaliacao avaliacao, DadosEmLote dados) {
