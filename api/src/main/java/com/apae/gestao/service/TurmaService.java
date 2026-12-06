@@ -173,30 +173,21 @@ public class TurmaService {
         if (isProfessorAutenticado()) {
             validarAcessoProfessorNaTurma(buscarTurma(turmaId));
         }
-        return turmaAlunoRepository.findByTurmaIdOrderByPacienteNomeAsc(turmaId)
-                .stream()
-                .map(this::toTurmaAlunoResponse)
-                .toList();
+        return toTurmaAlunoResponses(turmaAlunoRepository.findByTurmaIdOrderByPacienteNomeAsc(turmaId));
     }
 
     @Transactional(readOnly = true)
     public List<TurmaAlunoResponseDTO> listarAlunosAtivos(UUID turmaId) {
         Turma turma = buscarTurma(turmaId);
         validarAcessoProfessorNaTurma(turma);
-        return turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true)
-                .stream()
-                .map(this::toTurmaAlunoResponse)
-                .toList();
+        return toTurmaAlunoResponses(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true));
     }
 
     @Transactional(readOnly = true)
     public List<TurmaAlunoResponseDTO> listarAlunosInativos(UUID turmaId) {
         Turma turma = buscarTurma(turmaId);
         validarAcessoProfessorNaTurma(turma);
-        return turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, false)
-                .stream()
-                .map(this::toTurmaAlunoResponse)
-                .toList();
+        return toTurmaAlunoResponses(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, false));
     }
 
     @Transactional
@@ -439,10 +430,15 @@ public class TurmaService {
         );
     }
 
-    private TurmaAlunoResponseDTO toTurmaAlunoResponse(TurmaAluno turmaAluno) {
-        AlunoView aluno = alunoRepository.findById(turmaAluno.getPacienteId()).orElse(null);
-        return new TurmaAlunoResponseDTO(turmaAluno, aluno);
+    private List<TurmaAlunoResponseDTO> toTurmaAlunoResponses(List<TurmaAluno> vinculos) {
+        Set<UUID> alunoIds = vinculos.stream().map(TurmaAluno::getPacienteId).collect(java.util.stream.Collectors.toSet());
+        java.util.Map<UUID, AlunoView> alunos = new java.util.HashMap<>();
+        alunoRepository.findAllById(alunoIds).forEach(a -> alunos.put(a.getId(), a));
+        return vinculos.stream()
+                .map(v -> new TurmaAlunoResponseDTO(v, alunos.get(v.getPacienteId())))
+                .toList();
     }
+
 
     private static String horarioPorTurno(String turno) {
         if (turno == null) {
