@@ -39,7 +39,7 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - name: Install locked dependencies
         working-directory: app
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Lint frontend
         run: npx --no-install eslint .
       - name: Test frontend

@@ -319,7 +319,7 @@ export function DetalhesTurma({
                                 </div>
                                 <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 flex-1 min-w-0">
                                     <h2 className="text-2xl font-bold text-[#0D4F97] truncate">
-                                        {turma.nome || turma.nome}
+                                        {turma.nome}
                                     </h2>
                                     <span
                                         className={`inline-block rounded-full px-3 py-1 font-medium text-xs lg:text-sm w-fit
@@ -467,7 +467,7 @@ export function DetalhesTurma({
                                                             disabled={isTogglingAluno !== null}
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                handleToggleAlunoStatus(aluno.alunoId ?? aluno.id, aluno.ativo ?? true);
+                                                                void handleToggleAlunoStatus(aluno.alunoId ?? aluno.id, aluno.ativo ?? true);
                                                             }}
                                                         >
                                                             <Power className="mr-2 h-4 w-4" />

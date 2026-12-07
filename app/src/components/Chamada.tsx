@@ -155,6 +155,13 @@ export default function Chamada({
         setDescricaoAula(result.description);
       }
       setLoadedRequest(requestKey);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      console.error("Erro ao carregar chamada:", error);
+      setStudents([]);
+      setDescricaoAula(initialDescription || "");
+      setLoadedRequest(requestKey);
+      toast.error("Erro ao carregar a chamada.");
     });
     return () => { active = false; };
   }, [turmaId, dateFormatted]);
