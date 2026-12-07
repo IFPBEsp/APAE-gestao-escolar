@@ -211,9 +211,9 @@ export default function CadastrarTurmaPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-2">
-                <Label className="text-[#0D4F97]">Série *</Label>
+                <Label htmlFor="turma-serie" className="text-[#0D4F97]">Série *</Label>
                 <Select onValueChange={setTipo}>
-                  <SelectTrigger className="bg-white border-2 border-[#B2D7EC] focus:border-[#0D4F97]">
+                  <SelectTrigger id="turma-serie" className="bg-white border-2 border-[#B2D7EC] focus:border-[#0D4F97]">
                     <SelectValue placeholder="Selecione a série" />
                   </SelectTrigger>
                   <SelectContent className="bg-white">
@@ -228,8 +228,9 @@ export default function CadastrarTurmaPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[#0D4F97]">Ano de Criação *</Label>
+                  <Label htmlFor="turma-ano" className="text-[#0D4F97]">Ano de Criação *</Label>
                   <Input
+                    id="turma-ano"
                     value={ano}
                     onChange={(e) => setAno(e.target.value)}
                     placeholder="Ex: 2026"
@@ -237,9 +238,9 @@ export default function CadastrarTurmaPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[#0D4F97]">Turno *</Label>
+                  <Label htmlFor="turma-turno" className="text-[#0D4F97]">Turno *</Label>
                   <Select onValueChange={setTurno}>
-                    <SelectTrigger className="bg-white border-2 border-[#B2D7EC] focus:border-[#0D4F97]">
+                    <SelectTrigger id="turma-turno" className="bg-white border-2 border-[#B2D7EC] focus:border-[#0D4F97]">
                       <SelectValue placeholder="Selecione o turno" />
                     </SelectTrigger>
                     <SelectContent className="bg-white">
@@ -261,8 +262,9 @@ export default function CadastrarTurmaPage() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-[#0D4F97]">Nome da Turma *</Label>
+                <Label htmlFor="turma-nome" className="text-[#0D4F97]">Nome da Turma *</Label>
                 <Input
+                  id="turma-nome"
                   value={nomeTurma}
                   disabled
                   className="bg-gray-50 border-2 border-[#B2D7EC]"
@@ -279,7 +281,11 @@ export default function CadastrarTurmaPage() {
                 </Label>
 
                 {professorSelecionado ? (
-                  <div className="flex justify-between items-center bg-white p-3 rounded-lg border-2 border-[#B2D7EC] shadow-sm">
+                  <div
+                    role="region"
+                    aria-label="Professor responsável selecionado"
+                    className="flex justify-between items-center bg-white p-3 rounded-lg border-2 border-[#B2D7EC] shadow-sm"
+                  >
                     <div className="flex items-center gap-3">
                       <div className="h-8 w-8 bg-[#E8F3FF] rounded-full flex items-center justify-center text-[#0D4F97]">
                         <GraduationCap className="h-4 w-4" />
@@ -331,7 +337,11 @@ export default function CadastrarTurmaPage() {
                     )}
 
                     {professoresEncontrados.length > 0 && (
-                      <div className="border rounded-md max-h-40 overflow-y-auto bg-white shadow-sm mt-1 divide-y divide-gray-100">
+                      <div
+                        role="region"
+                        aria-label="Resultados da busca de professores"
+                        className="border rounded-md max-h-40 overflow-y-auto bg-white shadow-sm mt-1 divide-y divide-gray-100"
+                      >
                         {professoresEncontrados.map((prof) => (
                           <div
                             key={prof.id}
@@ -363,10 +373,11 @@ export default function CadastrarTurmaPage() {
                 </Label>
 
                 <div className="space-y-2">
-                  <Label className="text-[#0D4F97]">Adicionar Aluno</Label>
+                  <Label htmlFor="turma-busca-aluno" className="text-[#0D4F97]">Adicionar Aluno</Label>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
                     <Input
+                      id="turma-busca-aluno"
                       placeholder="Buscar aluno por nome..."
                       className="pl-10 bg-white border-2 border-[#B2D7EC] focus:border-[#0D4F97]"
                       value={buscaAluno}
@@ -375,7 +386,11 @@ export default function CadastrarTurmaPage() {
                   </div>
 
                   {alunosEncontrados.length > 0 && (
-                    <div className="border rounded-md max-h-40 overflow-y-auto bg-white shadow-sm mt-1">
+                    <div
+                      role="region"
+                      aria-label="Resultados da busca de alunos"
+                      className="border rounded-md max-h-40 overflow-y-auto bg-white shadow-sm mt-1"
+                    >
                       {alunosEncontrados.map((aluno) => (
                         <div
                           key={aluno.id}
@@ -394,7 +409,11 @@ export default function CadastrarTurmaPage() {
                   )}
                 </div>
 
-                <div className="border border-[#B2D7EC] rounded-lg p-4 bg-white">
+                <div
+                  role="region"
+                  aria-label="Alunos na Turma"
+                  className="border border-[#B2D7EC] rounded-lg p-4 bg-white"
+                >
                   <Label className="text-[#0D4F97] mb-2 block font-medium">
                     Alunos na Turma ({alunosSelecionados.length})
                   </Label>
