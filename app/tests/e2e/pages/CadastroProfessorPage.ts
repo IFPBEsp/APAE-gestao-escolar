@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 import type { MassaProfessor } from '../support/massa';
 
 export class CadastroProfessorPage {
@@ -79,7 +79,12 @@ export class CadastroProfessorPage {
     await this.preencherDadosProfissionais(massa);
   }
 
-  async cadastrar(): Promise<void> {
+  async cadastrar(): Promise<Response> {
+    const respostaPost = this.page.waitForResponse(
+      (r) =>
+        r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/professores'),
+    );
     await this.botaoCadastrar.click();
+    return respostaPost;
   }
 }
