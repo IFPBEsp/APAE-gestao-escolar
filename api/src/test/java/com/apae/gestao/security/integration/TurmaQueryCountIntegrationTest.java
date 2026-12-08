@@ -122,7 +122,6 @@ class TurmaQueryCountIntegrationTest extends AbstractSecurityIntegrationTest {
     }
 
     @Test
-    @org.junit.jupiter.api.Disabled("Ativado junto com a correção de listarTodas e do filtro (#540)")
     @DisplayName("TurmaService.listarTodas executa quantidade constante de queries")
     void listarTodasDoServiceTemQueriesConstantes() {
         inserirTurmas(0, POUCOS);
@@ -135,7 +134,6 @@ class TurmaQueryCountIntegrationTest extends AbstractSecurityIntegrationTest {
     }
 
     @Test
-    @org.junit.jupiter.api.Disabled("Ativado junto com a correção de listarTodas e do filtro (#540)")
     @DisplayName("Listagem filtrada por id carrega apenas os vínculos da turma filtrada")
     void listagemFiltradaCarregaSoOsVinculosDaTurmaFiltrada() throws Exception {
         inserirTurmas(0, MUITOS);
