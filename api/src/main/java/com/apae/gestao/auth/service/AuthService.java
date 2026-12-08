@@ -4,6 +4,7 @@ import com.apae.gestao.dto.auth.LoginRequestDTO;
 import com.apae.gestao.dto.auth.LoginResponseDTO;
 import com.apae.gestao.dto.auth.PrimeiroAcessoRequestDTO;
 import com.apae.gestao.dto.auth.RedefinirSenhaRequestDTO;
+import com.apae.gestao.dto.auth.SessaoResponseDTO;
 import com.apae.gestao.entity.Professor;
 import com.apae.gestao.entity.Usuario;
 import com.apae.gestao.repository.ProfessorRepository;
@@ -118,6 +119,21 @@ public class AuthService {
         professor.setPrimeiroAcesso(true);
         salvarUsuarioComErroClaro(usuario);
         professorRepository.save(professor);
+    }
+
+    @Transactional(readOnly = true)
+    public SessaoResponseDTO obterSessao(String email, String role) {
+        if ("ADMIN".equals(role)) {
+            return new SessaoResponseDTO(email, role, null);
+        }
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida"));
+
+        Professor professor = professorRepository.findByUsuarioId(usuario.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida"));
+
+        return new SessaoResponseDTO(email, role, professor.getId());
     }
 
     private Usuario salvarUsuarioComErroClaro(Usuario usuario) {

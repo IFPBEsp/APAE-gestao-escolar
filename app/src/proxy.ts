@@ -1,29 +1,45 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-export function proxy(request: NextRequest) {
-  const token = request.cookies.get('token')?.value
-  const role = request.cookies.get('role')?.value
+const COOKIE_SESSAO = 'apae_session'
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080'
+
+// Pergunta ao backend quem é o dono da sessão; o papel não vem do cliente
+async function obterRole(request: NextRequest): Promise<string | null> {
+  const sessao = request.cookies.get(COOKIE_SESSAO)?.value
+  if (!sessao) return null
+
+  try {
+    const resposta = await fetch(`${BACKEND_URL}/gestao-escolar/api/auth/me`, {
+      headers: { cookie: `${COOKIE_SESSAO}=${sessao}` },
+      cache: 'no-store',
+    })
+    if (!resposta.ok) return null
+    const dados = await resposta.json()
+    return dados.role ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Se tentar acessar admin sem estar logado como ADMIN
-  if (pathname.startsWith('/admin')) {
-    if (!token || role !== 'ADMIN') {
-      const loginUrl = request.nextUrl.clone()
-      loginUrl.pathname = '/login'
-      loginUrl.search = '?tipo=admin'
-      return NextResponse.redirect(loginUrl)
-    }
+  const exigeAdmin = pathname.startsWith('/admin')
+  const exigeProfessor = pathname.startsWith('/professor')
+
+  if (!exigeAdmin && !exigeProfessor) {
+    return NextResponse.next()
   }
 
-  // Se tentar acessar professor sem estar logado como TEACHER
-  if (pathname.startsWith('/professor')) {
-    if (!token || role !== 'TEACHER') {
-      const loginUrl = request.nextUrl.clone()
-      loginUrl.pathname = '/login'
-      loginUrl.search = '?tipo=professor'
-      return NextResponse.redirect(loginUrl)
-    }
+  const role = await obterRole(request)
+  const roleEsperado = exigeAdmin ? 'ADMIN' : 'TEACHER'
+
+  if (role !== roleEsperado) {
+    const loginUrl = request.nextUrl.clone()
+    loginUrl.pathname = '/login'
+    loginUrl.search = exigeAdmin ? '?tipo=admin' : '?tipo=professor'
+    return NextResponse.redirect(loginUrl)
   }
 
   return NextResponse.next()

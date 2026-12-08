@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { obterSessao, logout as logoutService } from '@/services/authService';
 
 interface Usuario {
   id: string;
@@ -14,41 +15,48 @@ interface AuthContextType {
   professorId: string | null;
   loading: boolean;
   login: (usuario: Usuario) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Remove restos do armazenamento antigo (token/role no navegador)
+function limparArmazenamentoLegado() {
+  localStorage.removeItem('usuarioLogado');
+  localStorage.removeItem('token');
+  localStorage.removeItem('role');
+  sessionStorage.removeItem('token');
+  document.cookie = 'token=; path=/; max-age=0';
+  document.cookie = 'role=; path=/; max-age=0';
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Recupera usuário do localStorage ao carregar a página
-    const usuarioSalvo = localStorage.getItem('usuarioLogado');
-    if (usuarioSalvo) {
-      try {
-        setUsuario(JSON.parse(usuarioSalvo));
-      } catch (error) {
-        console.error('Erro ao carregar usuário:', error);
-        localStorage.removeItem('usuarioLogado');
-      }
-    }
-    setLoading(false);
+    limparArmazenamentoLegado();
+
+    // A identidade vem do backend, a partir do cookie HttpOnly
+    obterSessao()
+      // id é nulo para o administrador (igual ao login)
+      .then((sessao) => setUsuario({ id: sessao.id as string, email: sessao.email, role: sessao.role }))
+      .catch(() => setUsuario(null))
+      .finally(() => setLoading(false));
   }, []);
 
   const login = (novoUsuario: Usuario) => {
     setUsuario(novoUsuario);
-    localStorage.setItem('usuarioLogado', JSON.stringify(novoUsuario));
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await logoutService();
+    } catch (error) {
+      console.error('Erro ao encerrar sessão:', error);
+    }
     setUsuario(null);
-    localStorage.removeItem('usuarioLogado');
-    localStorage.removeItem('token');
-    localStorage.removeItem('role');
-    document.cookie = 'token=; path=/; max-age=0';
-    document.cookie = 'role=; path=/; max-age=0';
+    limparArmazenamentoLegado();
   };
 
   return (
