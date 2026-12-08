@@ -1,4 +1,6 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
+
+type ItemBusca = { id: string; nome: string };
 
 export class CadastroTurmaPage {
   static readonly URL = 'admin/turmas/cadastrar';
@@ -58,7 +60,7 @@ export class CadastroTurmaPage {
     await this.page.getByRole('option', { name: turno, exact: true }).click();
   }
 
-  async buscarEEscolherProfessor(nome: string, termoBusca = nome): Promise<void> {
+  async buscarEEscolherProfessor(nome: string, termoBusca = nome): Promise<string> {
     const termo = termoBusca.trim();
     const respostaBusca = this.page.waitForResponse((r) => {
       const url = new URL(r.url());
@@ -72,13 +74,15 @@ export class CadastroTurmaPage {
     await this.buscaProfessor.fill(termo);
     const resposta = await respostaBusca;
     expect(resposta.ok(), `GET /professores falhou com status ${resposta.status()}`).toBe(true);
+    const id = idDoResultado((await resposta.json()) as ItemBusca[], nome, 'professor');
 
     const opcao = this.resultadosProfessores.getByText(nome, { exact: true });
     await expect(opcao).toBeVisible();
     await opcao.click();
+    return id;
   }
 
-  async buscarEAdicionarAluno(nome: string, termoBusca = nome): Promise<void> {
+  async buscarEAdicionarAluno(nome: string, termoBusca = nome): Promise<string> {
     const termo = termoBusca.trim();
     const respostaBusca = this.page.waitForResponse((r) => {
       const url = new URL(r.url());
@@ -92,14 +96,22 @@ export class CadastroTurmaPage {
     await this.buscaAluno.fill(termo);
     const resposta = await respostaBusca;
     expect(resposta.ok(), `GET /alunos falhou com status ${resposta.status()}`).toBe(true);
+    const pagina = (await resposta.json()) as { content?: ItemBusca[] };
+    const id = idDoResultado(pagina.content ?? [], nome, 'aluno');
 
     const opcao = this.resultadosAlunos.getByText(nome, { exact: true });
     await expect(opcao).toBeVisible();
     await opcao.click();
+    return id;
   }
 
-  async salvar(): Promise<void> {
+
+  async salvar(): Promise<Response> {
+    const respostaPost = this.page.waitForResponse(
+      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/turmas'),
+    );
     await this.botaoSalvar.click();
+    return respostaPost;
   }
 
   async validarNomeGerado(nomeEsperado: string): Promise<void> {
@@ -130,4 +142,10 @@ export class CadastroTurmaPage {
       ).toBeVisible();
     }
   }
+}
+
+function idDoResultado(itens: ItemBusca[], nome: string, tipo: string): string {
+  const encontrados = itens.filter((item) => item.nome === nome);
+  expect(encontrados, `busca deveria trazer exatamente um ${tipo} "${nome}"`).toHaveLength(1);
+  return encontrados[0].id;
 }
