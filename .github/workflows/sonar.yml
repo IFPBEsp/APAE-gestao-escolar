@@ -21,7 +21,6 @@ jobs:
       working-directory: "api"
       java-version: "21"
       coverage-exclusions: "**/dto/**,**/entity/**,**/config/**,**/openapi/**,**/*Application.java"
-      maven-args: "clean verify"
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -36,7 +35,6 @@ jobs:
       node-version: "22"
       exclusions: "**/node_modules/**,**/.next/**,public/**,**/next-env.d.ts"
       coverage-exclusions: "**/__tests__/**,**/*.test.*,**/*.spec.*,**/*.d.ts,src/components/ui/**"
-      run-tests: true
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
