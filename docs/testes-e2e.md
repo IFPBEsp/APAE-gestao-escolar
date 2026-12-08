@@ -2,7 +2,10 @@
 
 Este documento explica como executar localmente os testes ponta a ponta (E2E) do frontend da Gestão Escolar, escritos com [Playwright](https://playwright.dev/).
 
-Hoje a suíte cobre o fluxo **CT-PROF-01 — cadastrar professor completo**: login como administrador, preenchimento do formulário de professor, conferência do `POST /professores` e verificação do professor ativo na listagem.
+Hoje a suíte cobre os fluxos:
+
+* **CT-PROF-01 — cadastrar professor completo**: login como administrador, preenchimento do formulário de professor, conferência do `POST /professores` e verificação do professor ativo na listagem.
+* **CT-TUR-02 — criar turma com professor e dois alunos**: preenchimento do cadastro de turma, conferência do `POST /turmas` e do único `PUT /turmas/<id>/professor/<idProfessor>`, toast, navegação e turma ativa com `2 alunos` na listagem. Ao final a turma é apagada pela API, liberando os alunos.
 
 ## 1. Pré-requisitos
 
