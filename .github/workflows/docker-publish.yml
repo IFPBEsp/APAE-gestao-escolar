@@ -10,6 +10,8 @@ on:
     branches: [dev, main]
     paths:
       - '.github/workflows/docker-publish.yml'
+      - 'api/**'
+      - 'app/**'
 
 permissions:
   contents: read

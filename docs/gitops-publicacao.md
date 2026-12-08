@@ -1,16 +1,14 @@
 # Publicacao e notificacao GitOps
 
 O caller `.github/workflows/docker-publish.yml` publica somente em pushes e execucoes
-manuais na `main`. PRs que alteram o caller executam as validacoes, sem publicar
-imagens nem acessar o App de notificacao.
+manuais na `main`. PRs que alteram o caller ou os arquivos de build executam
+as validacoes, sem publicar imagens nem acessar o App de notificacao.
 
 A publicacao depende de lint, build, verificacao de tipos e dos testes
 existentes do frontend, alem de `mvnw verify` no backend.
 O frontend possui uma suite Jest, executada antes do build pelo caller.
-O workflow reutilizavel de publicacao usa `@main` do APAE-INFRA, que precisa
-receber as correcoes da issue #106 antes do merge deste caller na `main` do
-produto. Essa referencia seleciona a automacao; o codigo publicado tambem
-precisa vir da `main` do produto.
+O workflow reutilizavel usa `@main` do APAE-INFRA, que ja inclui as mudancas
+dos PRs #133 e #147. O codigo publicado vem da `main` do produto.
 
 As permissoes de pacotes, OIDC e atestacoes ficam somente nos jobs de
 publicacao. A notificacao usa o environment `apae-gitops-dispatcher`, com a variavel
@@ -83,9 +81,8 @@ com a `dev` preserva os testes Jest e a refatoracao da pagina administrativa.
 As atualizacoes de vulnerabilidades continuam no PR #504, associado a
 APAE-INFRA #137; este PR nao substitui essa revisao.
 
-Manter o PR em Draft enquanto o workflow reutilizavel e seus novos outputs
-nao estiverem disponiveis na `main` do APAE-INFRA. O merge da dependencia
-apenas em `dev` nao habilita a publicacao do produto.
+A `main` do APAE-INFRA ja fornece os outputs usados pelo caller. A primeira
+publicacao do produto ainda precisa ser validada na `main`.
 
 ## Verificacao local de 18/11/2026
 
