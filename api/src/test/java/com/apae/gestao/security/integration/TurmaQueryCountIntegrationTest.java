@@ -109,4 +109,43 @@ class TurmaQueryCountIntegrationTest extends AbstractSecurityIntegrationTest {
     void listagemDeAlunosInativosDaTurma() throws Exception {
         verificarConstante(tokenAdmin(), "/api/turmas/" + TURMA_A_ID + "/alunos/inativos", this::inserirAlunosNaTurmaA);
     }
+
+    @Autowired
+    private com.apae.gestao.service.TurmaService turmaService;
+
+    private long consultasDiretasListarTodas() {
+        Statistics estatisticas = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        turmaService.listarTodas();
+        estatisticas.clear();
+        turmaService.listarTodas();
+        return estatisticas.getPrepareStatementCount();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Disabled("Ativado junto com a correção de listarTodas e do filtro (#540)")
+    @DisplayName("TurmaService.listarTodas executa quantidade constante de queries")
+    void listarTodasDoServiceTemQueriesConstantes() {
+        inserirTurmas(0, POUCOS);
+        long comPoucos = consultasDiretasListarTodas();
+        inserirTurmas(POUCOS, MUITOS);
+        long comMuitos = consultasDiretasListarTodas();
+        System.out.println("QUERIES listarTodas(): " + POUCOS + " itens=" + comPoucos
+                + ", " + MUITOS + " itens=" + comMuitos);
+        assertEquals(comPoucos, comMuitos, "O número de queries cresce com a quantidade de itens");
+    }
+
+    @Test
+    @org.junit.jupiter.api.Disabled("Ativado junto com a correção de listarTodas e do filtro (#540)")
+    @DisplayName("Listagem filtrada por id carrega apenas os vínculos da turma filtrada")
+    void listagemFiltradaCarregaSoOsVinculosDaTurmaFiltrada() throws Exception {
+        inserirTurmas(0, MUITOS);
+        Statistics estatisticas = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        estatisticas.clear();
+        mockMvc.perform(get("/api/turmas?id=" + TURMA_A_ID).header(AUTHORIZATION, bearer(tokenAdmin())))
+                .andExpect(status().isOk());
+        long vinculosCarregados = estatisticas
+                .getEntityStatistics("com.apae.gestao.entity.TurmaAluno").getLoadCount();
+        System.out.println("VINCULOS carregados com filtro por id: " + vinculosCarregados);
+        assertEquals(2L, vinculosCarregados, "A listagem filtrada leu vínculos de turmas fora do filtro");
+    }
 }
