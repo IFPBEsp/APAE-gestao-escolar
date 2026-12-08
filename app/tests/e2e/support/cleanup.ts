@@ -38,3 +38,26 @@ export async function apagarTurma(turmaId: string): Promise<void> {
     await api.dispose();
   }
 }
+
+export async function inativarProfessor(professorId: string): Promise<void> {
+  if (!professorId) {
+    throw new Error('[E2E] inativarProfessor precisa do id do professor.');
+  }
+
+  const api = await request.newContext({
+    extraHTTPHeaders: { Authorization: `Bearer ${lerTokenAdmin()}` },
+  });
+
+  try {
+    const resposta = await api.patch(
+      `${e2eEnv.apiURL}/professores/${encodeURIComponent(professorId)}/inativar`,
+    );
+    if (!resposta.ok() && resposta.status() !== 404) {
+      throw new Error(
+        `[E2E] Falha ao inativar o professor ${professorId}: HTTP ${resposta.status()} ${await resposta.text()}`,
+      );
+    }
+  } finally {
+    await api.dispose();
+  }
+}
