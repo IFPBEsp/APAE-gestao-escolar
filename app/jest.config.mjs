@@ -7,6 +7,7 @@ const createJestConfig = nextJest({
 /** @type {import('jest').Config} */
 const config = {
     testEnvironment: 'jest-environment-jsdom',
+    modulePathIgnorePatterns: ['<rootDir>/.next/'],
     setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
     // Testes E2E rodam com Playwright (npm run test:e2e), não com Jest.
     testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tests/e2e/'],
