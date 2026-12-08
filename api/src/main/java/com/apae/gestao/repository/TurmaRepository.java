@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import com.apae.gestao.dto.turma.TurmaResumoFrequenciaDTO;
 import com.apae.gestao.entity.Turma;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +51,12 @@ public interface TurmaRepository extends JpaRepository<Turma, UUID> {
 
     @Query("SELECT DISTINCT t FROM Turma t LEFT JOIN FETCH t.turmaAlunos LEFT JOIN FETCH t.professor")
     List<Turma> findAllComAlunosEProfessor();
+
+    @Query("SELECT t FROM Turma t LEFT JOIN FETCH t.professor")
+    List<Turma> findAllComProfessor();
+
+    @Query("SELECT DISTINCT t FROM Turma t LEFT JOIN FETCH t.turmaAlunos LEFT JOIN FETCH t.professor WHERE t.id IN :ids")
+    List<Turma> findComAlunosEProfessorByIdIn(@Param("ids") Collection<UUID> ids);
 
     @Modifying
     @Query("UPDATE Turma t SET t.professor = null WHERE t.professor.id = :professorId")
