@@ -457,6 +457,7 @@ docker run -p 8080:8080 \
   -e ADMIN_PASS=admin123 \
   -e JWT_SECRET=<seu_jwt_secret> \
   -e JWT_EXPIRATION=86400000 \
+  -e CORS_ALLOWED_ORIGINS=http://localhost:3000 \
   apae-gestao-escolar-backend
 ```
 
