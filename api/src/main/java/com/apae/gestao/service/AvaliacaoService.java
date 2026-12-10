@@ -22,8 +22,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -31,12 +36,20 @@ public class AvaliacaoService {
 
     private static final String ALUNO_NAO_ENCONTRADO = "Aluno não encontrado";
     private static final String PROFESSOR_NAO_ENCONTRADO = "Professor não encontrado";
+    private static final String SEM_TURMA_ATIVA = "Sem Turma Ativa";
 
     private final AvaliacaoRepository avaliacaoRepository;
     private final AlunoViewRepository alunoRepository;
     private final ProfessorRepository professorRepository;
     private final TurmaAlunoRepository turmaAlunoRepository;
     private final UsuarioRepository usuarioRepository;
+
+    /** Dados auxiliares dos DTOs, carregados uma única vez por requisição. */
+    private record DadosEmLote(
+            Map<UUID, String> nomesAlunos,
+            Map<UUID, String> nomesUsuarios,
+            Map<UUID, List<TurmaAluno>> vinculosAtivos) {
+    }
 
     @Transactional
     public AvaliacaoResponseDTO criar(AvaliacaoRequestDTO dto) {
@@ -57,15 +70,15 @@ public class AvaliacaoService {
     @Transactional(readOnly = true)
     public List<AvaliacaoResponseDTO> listarTodas() {
         List<Avaliacao> avaliacoes = avaliacaoRepository.findAllByOrderByDataAvaliacaoDesc();
-        if (isProfessorAutenticado()) {
-            Professor professor = obterProfessorAutenticado();
-            return avaliacoes.stream()
-                    .filter(av -> isAvaliacaoAcessivelPeloProfessor(av, professor))
-                    .map(this::toResponse)
-                    .toList();
+        Professor professorAutenticado = isProfessorAutenticado() ? obterProfessorAutenticado() : null;
+        if (avaliacoes.isEmpty()) {
+            return List.of();
         }
+        DadosEmLote dados = carregarEmLote(avaliacoes);
         return avaliacoes.stream()
-                .map(this::toResponse)
+                .filter(av -> professorAutenticado == null
+                        || isAvaliacaoAcessivelPeloProfessor(av, professorAutenticado, dados))
+                .map(av -> toResponse(av, dados))
                 .toList();
     }
 
@@ -91,14 +104,9 @@ public class AvaliacaoService {
             List<Avaliacao> avaliacoes = isAlunoVinculadoAoProfessor(alunoId, professor.getId())
                     ? avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId)
                     : avaliacaoRepository.findByPacienteIdAndProfessorOrderByDataAvaliacaoDesc(alunoId, professor);
-            return avaliacoes.stream()
-                    .map(this::toResponse)
-                    .toList();
+            return toResponses(avaliacoes);
         }
-        return avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(avaliacaoRepository.findByPacienteIdOrderByDataAvaliacaoDesc(alunoId));
     }
 
     @Transactional(readOnly = true)
@@ -111,10 +119,7 @@ public class AvaliacaoService {
         }
         Professor professor = professorRepository.findById(professorId)
                 .orElseThrow(() -> new EntityNotFoundException(PROFESSOR_NAO_ENCONTRADO));
-        return avaliacaoRepository.findByProfessorOrderByDataAvaliacaoDesc(professor)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(avaliacaoRepository.findByProfessorOrderByDataAvaliacaoDesc(professor));
     }
 
     @Transactional
@@ -174,8 +179,11 @@ public class AvaliacaoService {
     }
 
     private boolean isAlunoVinculadoAoProfessor(UUID alunoId, UUID professorId) {
-        return turmaAlunoRepository.findAllByPacienteIdAndAtivoTrue(alunoId)
-                .stream()
+        return possuiVinculo(turmaAlunoRepository.findAllByPacienteIdAndAtivoTrue(alunoId), professorId);
+    }
+
+    private boolean possuiVinculo(List<TurmaAluno> vinculosAtivos, UUID professorId) {
+        return vinculosAtivos.stream()
                 .map(TurmaAluno::getTurma)
                 .anyMatch(turma -> turma != null
                         && turma.getProfessor() != null
@@ -184,13 +192,75 @@ public class AvaliacaoService {
 
     private boolean isAvaliacaoAcessivelPeloProfessor(Avaliacao avaliacao, Professor professor) {
         return isAlunoVinculadoAoProfessor(avaliacao.getPacienteId(), professor.getId())
-                || (avaliacao.getProfessor() != null && professor.getId().equals(avaliacao.getProfessor().getId()));
+                || isAutor(avaliacao, professor);
+    }
+
+    private boolean isAvaliacaoAcessivelPeloProfessor(Avaliacao avaliacao, Professor professor, DadosEmLote dados) {
+        List<TurmaAluno> vinculos = dados.vinculosAtivos().getOrDefault(avaliacao.getPacienteId(), List.of());
+        return possuiVinculo(vinculos, professor.getId()) || isAutor(avaliacao, professor);
+    }
+
+    private boolean isAutor(Avaliacao avaliacao, Professor professor) {
+        return avaliacao.getProfessor() != null && professor.getId().equals(avaliacao.getProfessor().getId());
     }
 
     private void validarAutoriaAvaliacao(Avaliacao avaliacao, Professor professor) {
         if (avaliacao.getProfessor() == null || !professor.getId().equals(avaliacao.getProfessor().getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem permissão para alterar ou excluir esta avaliação");
         }
+    }
+
+    private DadosEmLote carregarEmLote(List<Avaliacao> avaliacoes) {
+        Set<UUID> alunoIds = new HashSet<>();
+        Set<UUID> usuarioIds = new HashSet<>();
+        for (Avaliacao avaliacao : avaliacoes) {
+            alunoIds.add(avaliacao.getPacienteId());
+            if (avaliacao.getProfessor() != null) {
+                usuarioIds.add(avaliacao.getProfessor().getUsuarioId());
+            }
+        }
+
+        Map<UUID, String> nomesAlunos = new HashMap<>();
+        alunoRepository.findAllById(alunoIds)
+                .forEach(aluno -> nomesAlunos.put(aluno.getId(), aluno.getNomeCompleto()));
+
+        Map<UUID, String> nomesUsuarios = new HashMap<>();
+        usuarioRepository.findAllById(usuarioIds)
+                .forEach(usuario -> nomesUsuarios.put(usuario.getId(), usuario.getNomeCompleto()));
+
+        Map<UUID, List<TurmaAluno>> vinculosAtivos = turmaAlunoRepository
+                .findAllByPacienteIdInAndAtivoTrue(alunoIds)
+                .stream()
+                .collect(Collectors.groupingBy(TurmaAluno::getPacienteId));
+
+        return new DadosEmLote(nomesAlunos, nomesUsuarios, vinculosAtivos);
+    }
+
+    private List<AvaliacaoResponseDTO> toResponses(List<Avaliacao> avaliacoes) {
+        if (avaliacoes.isEmpty()) {
+            return List.of();
+        }
+        DadosEmLote dados = carregarEmLote(avaliacoes);
+        return avaliacoes.stream()
+                .map(av -> toResponse(av, dados))
+                .toList();
+    }
+
+    private AvaliacaoResponseDTO toResponse(Avaliacao avaliacao, DadosEmLote dados) {
+        Professor professor = avaliacao.getProfessor();
+        String nomeProfessor = professor == null ? null : dados.nomesUsuarios().get(professor.getUsuarioId());
+        String turma = dados.vinculosAtivos().getOrDefault(avaliacao.getPacienteId(), List.of())
+                .stream()
+                .findFirst()
+                .map(TurmaAluno::getTurma)
+                .map(this::formatarTurma)
+                .orElse(SEM_TURMA_ATIVA);
+        return AvaliacaoResponseDTO.fromEntity(
+                avaliacao,
+                dados.nomesAlunos().get(avaliacao.getPacienteId()),
+                nomeProfessor,
+                turma
+        );
     }
 
     private AvaliacaoResponseDTO toResponse(Avaliacao avaliacao) {
@@ -208,7 +278,7 @@ public class AvaliacaoService {
                 .findFirst()
                 .map(TurmaAluno::getTurma)
                 .map(this::formatarTurma)
-                .orElse("Sem Turma Ativa");
+                .orElse(SEM_TURMA_ATIVA);
     }
 
     private String formatarTurma(Turma turma) {

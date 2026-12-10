@@ -1,9 +1,11 @@
 package com.apae.gestao.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,6 +25,9 @@ public interface TurmaAlunoRepository extends JpaRepository<TurmaAluno, UUID>{
     Optional<TurmaAluno> findByTurmaAndPacienteId(Turma turma, UUID pacienteId);
 
     List<TurmaAluno> findAllByPacienteIdAndAtivoTrue(UUID pacienteId);
+
+    @EntityGraph(attributePaths = "turma")
+    List<TurmaAluno> findAllByPacienteIdInAndAtivoTrue(Collection<UUID> pacienteIds);
 
     @Query("""
             SELECT DISTINCT ta FROM TurmaAluno ta

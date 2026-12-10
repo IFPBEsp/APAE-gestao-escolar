@@ -102,14 +102,18 @@ public class PresencaService {
                         .stream()
                         .collect(Collectors.toMap(Presenca::getPacienteId, presenca -> presenca));
 
+        java.util.List<TurmaAluno> vinculosAtivos = turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true);
+        Map<UUID, AlunoView> alunosPorId = new java.util.HashMap<>();
+        alunoRepository.findAllById(vinculosAtivos.stream().map(TurmaAluno::getPacienteId).collect(Collectors.toSet()))
+                .forEach(a -> alunosPorId.put(a.getId(), a));
+
         ChamadaResponseDTO response = ChamadaResponseDTO.builder()
                 .turmaId(turma.getId())
                 .turmaNome(turma.getNome())
                 .dataChamada(data)
                 .descricao(aula != null ? aula.getDescricao() : null)
-                .listaPresencas(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true)
-                        .stream()
-                        .map(turmaAluno -> toPresencaAluno(turmaAluno, presencasPorPaciente.get(turmaAluno.getPacienteId())))
+                .listaPresencas(vinculosAtivos.stream()
+                        .map(turmaAluno -> toPresencaAluno(turmaAluno, alunosPorId.get(turmaAluno.getPacienteId()), presencasPorPaciente.get(turmaAluno.getPacienteId())))
                         .toList())
                 .build();
         response.setTotalAlunosNaTurma(response.getListaPresencas().size());
@@ -173,8 +177,7 @@ public class PresencaService {
         }
     }
 
-    private PresencaAlunoDTO toPresencaAluno(TurmaAluno turmaAluno, Presenca presenca) {
-        AlunoView aluno = alunoRepository.findById(turmaAluno.getPacienteId()).orElse(null);
+    private PresencaAlunoDTO toPresencaAluno(TurmaAluno turmaAluno, AlunoView aluno, Presenca presenca) {
         boolean faltou = presenca != null && Boolean.TRUE.equals(presenca.getFaltou());
         return PresencaAlunoDTO.builder()
                 .alunoId(turmaAluno.getPacienteId())

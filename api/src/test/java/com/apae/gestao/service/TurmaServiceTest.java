@@ -696,7 +696,7 @@ public class TurmaServiceTest {
 
         turma.setTurmaAlunos(Set.of(taAtivo, taInativo));
 
-        when(turmaRepository.findAll()).thenReturn(List.of(turma));
+        when(turmaRepository.findAllComProfessor()).thenReturn(List.of(turma));
 
         List<TurmaResumoDTO> resumos = turmaService.listarTurmas(null, null, null, null, null, null);
 
@@ -712,7 +712,7 @@ public class TurmaServiceTest {
         assertEquals(1L, resumo.getTotalAlunosAtivos());
         assertEquals("Segunda a Sexta - 8h as 12h", resumo.getHorario());
         assertNull(resumo.getProfessor());
-        verify(turmaRepository, times(1)).findAll();
+        verify(turmaRepository, times(1)).findAllComProfessor();
     }
 
     @Test
@@ -727,7 +727,7 @@ public class TurmaServiceTest {
         outraTurma.setAtiva(true);
         outraTurma.setTurmaAlunos(new HashSet<>());
 
-        when(turmaRepository.findAll()).thenReturn(List.of(turma, outraTurma));
+        when(turmaRepository.findAllComProfessor()).thenReturn(List.of(turma, outraTurma));
 
         List<TurmaResumoDTO> resumos = turmaService.listarTurmas(null, null, null, "MANHA", null, null);
 
@@ -748,7 +748,7 @@ public class TurmaServiceTest {
         turmaAtiva.setAtiva(true);
         turmaAtiva.setTurmaAlunos(new HashSet<>());
 
-        when(turmaRepository.findAll()).thenReturn(List.of(turma, turmaAtiva));
+        when(turmaRepository.findAllComProfessor()).thenReturn(List.of(turma, turmaAtiva));
 
         List<TurmaResumoDTO> resumos = turmaService.listarTurmas(null, null, null, null, null, true);
 
@@ -772,8 +772,8 @@ public class TurmaServiceTest {
         usuario.setNomeCompleto("Maria da Silva");
         usuario.setCpf("12345678901");
 
-        when(turmaRepository.findAll()).thenReturn(List.of(turma));
-        when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(usuario));
+        when(turmaRepository.findAllComProfessor()).thenReturn(List.of(turma));
+        when(usuarioRepository.findAllById(Set.of(usuarioId))).thenReturn(List.of(usuario));
 
         List<TurmaResumoDTO> resumos = turmaService.listarTurmas(null, null, null, null, null, null);
 
@@ -781,7 +781,7 @@ public class TurmaServiceTest {
         assertNotNull(resumos.get(0).getProfessor());
         assertEquals(professorId, resumos.get(0).getProfessor().getId());
         assertEquals("Maria da Silva", resumos.get(0).getProfessor().getNome());
-        verify(usuarioRepository, times(1)).findById(usuarioId);
+        verify(usuarioRepository, times(1)).findAllById(Set.of(usuarioId));
     }
 
     @Test
@@ -794,8 +794,7 @@ public class TurmaServiceTest {
         professor.setUsuarioId(usuarioId);
         turma.setProfessor(professor);
 
-        when(turmaRepository.findAll()).thenReturn(List.of(turma));
-        when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.empty());
+        when(turmaRepository.findAllComProfessor()).thenReturn(List.of(turma));
 
         List<TurmaResumoDTO> resumos = turmaService.listarTurmas(null, null, null, null, null, null);
 

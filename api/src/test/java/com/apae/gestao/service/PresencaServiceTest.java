@@ -187,9 +187,8 @@ class PresencaServiceTest {
                     .thenReturn(Optional.empty());
             when(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true))
                     .thenReturn(List.of(vinculo, criarVinculo(outroAlunoId)));
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
-            when(alunoRepository.findById(outroAlunoId))
-                    .thenReturn(Optional.of(criarAluno(outroAlunoId, "Outro Aluno")));
+            when(alunoRepository.findAllById(any())).thenReturn(
+                    List.of(aluno, criarAluno(outroAlunoId, "Outro Aluno")));
 
             ChamadaResponseDTO resultado =
                     presencaService.getChamadaPorTurmaEData(turmaId, data);
@@ -223,7 +222,7 @@ class PresencaServiceTest {
             when(presencaRepository.findByAula(aula)).thenReturn(List.of(presenca));
             when(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true))
                     .thenReturn(List.of(vinculo));
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
+            when(alunoRepository.findAllById(any())).thenReturn(List.of(aluno));
 
             ChamadaResponseDTO resultado =
                     presencaService.getChamadaPorTurmaEData(turmaId, data);
@@ -254,7 +253,7 @@ class PresencaServiceTest {
             when(presencaRepository.findByAula(aula)).thenReturn(List.of(presenca));
             when(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true))
                     .thenReturn(List.of(vinculo));
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
+            when(alunoRepository.findAllById(any())).thenReturn(List.of(aluno));
 
             ChamadaResponseDTO resultado =
                     presencaService.getChamadaPorTurmaEData(turmaId, data);
@@ -277,7 +276,7 @@ class PresencaServiceTest {
             when(presencaRepository.findByAula(aula)).thenReturn(List.of());
             when(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true))
                     .thenReturn(List.of(vinculo));
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
+            when(alunoRepository.findAllById(any())).thenReturn(List.of(aluno));
 
             ChamadaResponseDTO resultado =
                     presencaService.getChamadaPorTurmaEData(turmaId, data);
@@ -307,11 +306,10 @@ class PresencaServiceTest {
                             vinculo,
                             criarVinculo(presenteId),
                             criarVinculo(semRegistroId)));
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
-            when(alunoRepository.findById(presenteId))
-                    .thenReturn(Optional.of(criarAluno(presenteId, "Aluno Presente")));
-            when(alunoRepository.findById(semRegistroId))
-                    .thenReturn(Optional.of(criarAluno(semRegistroId, "Aluno Sem Registro")));
+            when(alunoRepository.findAllById(any())).thenReturn(List.of(
+                    aluno,
+                    criarAluno(presenteId, "Aluno Presente"),
+                    criarAluno(semRegistroId, "Aluno Sem Registro")));
 
             ChamadaResponseDTO resultado =
                     presencaService.getChamadaPorTurmaEData(turmaId, data);
@@ -337,7 +335,6 @@ class PresencaServiceTest {
             when(presencaRepository.findByAula(aula)).thenReturn(List.of(presenca));
             when(turmaAlunoRepository.findByTurmaAndAtivoOrderByPacienteNomeAsc(turma, true))
                     .thenReturn(List.of(vinculo));
-            when(alunoRepository.findById(alunoId)).thenReturn(Optional.empty());
 
             ChamadaResponseDTO resultado =
                     presencaService.getChamadaPorTurmaEData(turmaId, data);
